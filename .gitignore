@@ -1,0 +1,5 @@
+/dist-newstyle/**/setup-config
+/dist-newstyle/**/cache/config
+/dist-newstyle/cache/compiler
+/dist-newstyle/cache/elaborated-plan
+/dist-newstyle/cache/improved-plan
