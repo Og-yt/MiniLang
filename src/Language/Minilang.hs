@@ -5,6 +5,7 @@ module Language.Minilang
 
 import Data.Char (isAlpha, isAlphaNum, isDigit)
 import Language.Control.While (compileWhile, whileStatement)
+import Language.Control.For (compileFor, forStatement)
 import Language.Minilang.Types
     ( Stack,
       Environment,
@@ -17,6 +18,7 @@ import Language.Minilang.Types
       UnaryOp(..),
       Expr(..),
       Value(..) )
+
 import Text.ParserCombinators.ReadP
     ( ReadP
     , between
@@ -80,6 +82,7 @@ statement =
     <++ printStatement
     <++ ifStatement
     <++ whileStatement keyword symbol expression block
+    <++ forStatement keyword symbol declaration identifier expression block
     <++ assignment
 
 declaration :: ReadP Stmt
@@ -186,6 +189,8 @@ compileStatement (If condition yes no) = do
         ++ noCode)
 compileStatement (While condition body) =
     compileWhile compileExpression compileBlock condition body
+compileStatement (For initial condition update body) =
+    compileBlock [initial, While, condition (body ++ [update])]
 
 compileExpression :: Expr -> Either String Code
 compileExpression (IntLiteral value) = Right [PushInt value]

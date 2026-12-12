@@ -39,6 +39,7 @@ data Stmt
     | Print Expr
     | If Expr [Stmt] [Stmt]
     | While Expr [Stmt]
+    | For Stmt Expr Stmt [Stmt]
     deriving (Eq, Show)
 
 data Instruction
