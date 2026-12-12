@@ -4,6 +4,8 @@ module Language.Minilang
     ) where
 
 import Data.Char (isAlpha, isAlphaNum, isDigit)
+import Language.Control.While (compileWhile, whileStatement)
+import Language.Minilang.Types
 import Text.ParserCombinators.ReadP
     ( ReadP
     , between
@@ -19,55 +21,6 @@ import Text.ParserCombinators.ReadP
     , string
     , (<++)
     )
-
-data Value
-    = VInt Integer
-    | VBool Bool
-    deriving (Eq, Show)
-
-data Expr
-    = IntLiteral Integer
-    | BoolLiteral Bool
-    | Variable String
-    | Unary UnaryOp Expr
-    | Binary BinOp Expr Expr
-    deriving (Eq, Show)
-
-data UnaryOp = Negate | Not
-    deriving (Eq, Show)
-
-data BinOp
-    = Add | Subtract | Multiply | Divide
-    | Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
-    | And | Or
-    deriving (Eq, Show)
-
-data Stmt
-    = Declare String Expr
-    | Assign String Expr
-    | Print Expr
-    | If Expr [Stmt] [Stmt]
-    | While Expr [Stmt]
-    deriving (Eq, Show)
-
-data Instruction
-    = PushInt Integer
-    | PushBool Bool
-    | Load String
-    | DeclareVar String
-    | Store String
-    | ApplyUnary UnaryOp
-    | ApplyBinary BinOp
-    | PrintValue
-    | Jump Int
-    | JumpIfFalse Int
-    | Halt
-    deriving (Eq, Show)
-
-type Program = [Stmt]
-type Code = [Instruction]
-type Environment = [(String, Value)]
-type Stack = [Value]
 
 runSource :: String -> Either String [Value]
 runSource source = do
@@ -115,7 +68,7 @@ statement =
     declaration
     <++ printStatement
     <++ ifStatement
-    <++ whileStatement
+    <++ whileStatement keyword symbol expression block
     <++ assignment
 
 declaration :: ReadP Stmt
@@ -149,13 +102,6 @@ ifStatement = do
     yes <- block
     no <- (keyword "else" >> block) <++ pure []
     pure (If condition yes no)
-
-whileStatement :: ReadP Stmt
-whileStatement = do
-    _ <- keyword "while"
-    condition <- between (symbol "(") (symbol ")") expression
-    body <- block
-    pure (While condition body)
 
 block :: ReadP [Stmt]
 block = between (symbol "{") (symbol "}") (many statement)
@@ -227,13 +173,8 @@ compileStatement (If condition yes no) = do
         ++ yesCode
         ++ [Jump (length noCode)]
         ++ noCode)
-compileStatement (While condition body) = do
-    conditionCode <- compileExpression condition
-    bodyCode <- compileBlock body
-    pure (conditionCode
-        ++ [JumpIfFalse (length bodyCode + 1)]
-        ++ bodyCode
-        ++ [Jump (negate (length conditionCode + length bodyCode + 2))])
+compileStatement (While condition body) =
+    compileWhile compileExpression compileBlock condition body
 
 compileExpression :: Expr -> Either String Code
 compileExpression (IntLiteral value) = Right [PushInt value]

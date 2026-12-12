@@ -5,6 +5,8 @@ build-type:         Simple
 
 library
   exposed-modules:     Language.Minilang
+  other-modules:       Language.Control.While
+                     , Language.Minilang.Types
   hs-source-dirs:      src
   build-depends:       base >=4.12 && <5
   default-language:    Haskell2010

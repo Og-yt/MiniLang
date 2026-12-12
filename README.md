@@ -1,6 +1,7 @@
 # MiniLang
 
 MiniLang is a small language implemented in Haskell. Its pipeline parses source code, compiles it to stack-machine bytecode, and runs that bytecode in a virtual machine.
+The `while` parser and compiler are implemented in `src/Language/Control/While.hs`, with shared syntax and bytecode types in `src/Language/Minilang/Types.hs`.
 
 ## Build and run
 
