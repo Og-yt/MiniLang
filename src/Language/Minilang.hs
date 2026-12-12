@@ -190,7 +190,7 @@ compileStatement (If condition yes no) = do
 compileStatement (While condition body) =
     compileWhile compileExpression compileBlock condition body
 compileStatement (For initial condition update body) =
-    compileBlock [initial, While, condition (body ++ [update])]
+    compileFor compileExpression compileBlock initial condition update body
 
 compileExpression :: Expr -> Either String Code
 compileExpression (IntLiteral value) = Right [PushInt value]

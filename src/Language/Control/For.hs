@@ -3,8 +3,8 @@ module Language.Control.For (forStatement, compileFor) where
 import Language.Minilang.Types (Code, Expr, Instruction(..), Stmt(..))
 import Text.ParserCombinators.ReadP (ReadP, between)
 
-forStatement
-    :: (String -> ReadP String)
+forStatement ::
+    (String -> ReadP String)
     -> (String -> ReadP String)
     -> ReadP Stmt
     -> ReadP String
@@ -24,4 +24,23 @@ forStatement keyword symbol declaration identifier expression block = do
     _ <- symbol ")"
     body <- block
     pure (For initial condition (Assign name value) body)
-    
+
+compileFor ::
+    (Expr -> Either String Code)
+    -> ([Stmt] -> Either String Code)
+    -> Stmt
+    -> Expr
+    -> Stmt
+    -> [Stmt]
+    -> Either String Code
+
+compileFor compileExpression compileBlock initial condition update body = do
+    initialCode <- compileBlock [initial]
+    loopCode <- compileWhile
+        compileExpression
+        compileBlock
+        condition
+
+        (body ++ [update])
+
+    pure (initialCode ++ loopCode)
