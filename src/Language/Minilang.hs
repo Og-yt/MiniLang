@@ -6,6 +6,17 @@ module Language.Minilang
 import Data.Char (isAlpha, isAlphaNum, isDigit)
 import Language.Control.While (compileWhile, whileStatement)
 import Language.Minilang.Types
+    ( Stack,
+      Environment,
+      Code,
+      Program,
+      Instruction(JumpIfFalse, Halt, PushInt, PushBool, Load, DeclareVar,
+                  Store, ApplyUnary, ApplyBinary, PrintValue, Jump),
+      Stmt(..),
+      BinOp(..),
+      UnaryOp(..),
+      Expr(..),
+      Value(..) )
 import Text.ParserCombinators.ReadP
     ( ReadP
     , between
