@@ -190,64 +190,64 @@ compileExpression (Binary operator left right) = do
 
 execute :: Code -> Either String [Value]
 execute code = run 0 [] [] []
-  where
-    run :: Int -> Stack -> Environment -> [Value] -> Either String [Value]
-    run pc stack environment output
-        | pc < 0 || pc >= length code = Left "Runtime error: program counter out of bounds"
-        | otherwise =
-            case code !! pc of
-                Halt -> Right (reverse output)
-                PushInt value -> run (pc + 1) (VInt value : stack) environment output
-                PushBool value -> run (pc + 1) (VBool value : stack) environment output
-                Load name ->
-                    case lookup name environment of
-                        Nothing -> Left ("Runtime error: undefined variable '" ++ name ++ "'")
-                        Just value -> run (pc + 1) (value : stack) environment output
-                DeclareVar name ->
-                    case stack of
-                        value:remaining
-                            | name `elem` map fst environment ->
-                                Left ("Runtime error: variable '" ++ name ++ "' is already declared")
-                            | otherwise ->
-                                run (pc + 1) remaining ((name, value) : environment) output
-                        [] -> Left "Runtime error: stack underflow during declaration"
-                Store name ->
-                    case (stack, lookup name environment) of
-                        (value:remaining, Just _) ->
-                            run (pc + 1) remaining (update name value environment) output
-                        (_:_, Nothing) ->
-                            Left ("Runtime error: assignment to undefined variable '" ++ name ++ "'")
-                        ([], _) -> Left "Runtime error: stack underflow during assignment"
-                ApplyUnary operator ->
-                    case stack of
-                        value:remaining -> do
-                            result <- applyUnary operator value
-                            run (pc + 1) (result : remaining) environment output
-                        [] -> Left "Runtime error: stack underflow during unary operation"
-                ApplyBinary operator ->
-                    case stack of
-                        right:left:remaining -> do
-                            result <- applyBinary operator left right
-                            run (pc + 1) (result : remaining) environment output
-                        _ -> Left "Runtime error: stack underflow during binary operation"
-                PrintValue ->
-                    case stack of
-                        value:remaining -> run (pc + 1) remaining environment (value : output)
-                        [] -> Left "Runtime error: stack underflow during print"
-                Jump offset -> run (pc + 1 + offset) stack environment output
-                JumpIfFalse offset ->
-                    case stack of
-                        VBool False:remaining -> run (pc + 1 + offset) remaining environment output
-                        VBool True:remaining -> run (pc + 1) remaining environment output
-                        VInt _: _ -> Left "Runtime error: expected a Boolean condition"
-                        [] -> Left "Runtime error: stack underflow during conditional jump"
-
-    update :: String -> Value -> Environment -> Environment
-    update name value = map replace
-      where
-        replace (existing, oldValue)
-            | existing == name = (existing, value)
-            | otherwise = (existing, oldValue)
+    where
+        run :: Int -> Stack -> Environment -> [Value] -> Either String [Value]
+        run pc stack environment output
+            | pc < 0 || pc >= length code = Left "Runtime error: program counter out of bounds"
+            | otherwise =
+                case code !! pc of
+                    Halt -> Right (reverse output)
+                    PushInt value -> run (pc + 1) (VInt value : stack) environment output
+                    PushBool value -> run (pc + 1) (VBool value : stack) environment output
+                    Load name ->
+                        case lookup name environment of
+                            Nothing -> Left ("Runtime error: undefined variable '" ++ name ++ "'")
+                            Just value -> run (pc + 1) (value : stack) environment output
+                    DeclareVar name ->
+                        case stack of
+                            value:remaining
+                                | name `elem` map fst environment ->
+                                    Left ("Runtime error: variable '" ++ name ++ "' is already declared")
+                                | otherwise ->
+                                    run (pc + 1) remaining ((name, value) : environment) output
+                            [] -> Left "Runtime error: stack underflow during declaration"
+                    Store name ->
+                        case (stack, lookup name environment) of
+                            (value:remaining, Just _) ->
+                                run (pc + 1) remaining (update name value environment) output
+                            (_:_, Nothing) ->
+                                Left ("Runtime error: assignment to undefined variable '" ++ name ++ "'")
+                            ([], _) -> Left "Runtime error: stack underflow during assignment"
+                    ApplyUnary operator ->
+                        case stack of
+                            value:remaining -> do
+                                result <- applyUnary operator value
+                                run (pc + 1) (result : remaining) environment output
+                            [] -> Left "Runtime error: stack underflow during unary operation"
+                    ApplyBinary operator ->
+                        case stack of
+                            right:left:remaining -> do
+                                result <- applyBinary operator left right
+                                run (pc + 1) (result : remaining) environment output
+                            _ -> Left "Runtime error: stack underflow during binary operation"
+                    PrintValue ->
+                        case stack of
+                            value:remaining -> run (pc + 1) remaining environment (value : output)
+                            [] -> Left "Runtime error: stack underflow during print"
+                    Jump offset -> run (pc + 1 + offset) stack environment output
+                    JumpIfFalse offset ->
+                        case stack of
+                            VBool False:remaining -> run (pc + 1 + offset) remaining environment output
+                            VBool True:remaining -> run (pc + 1) remaining environment output
+                            VInt _: _ -> Left "Runtime error: expected a Boolean condition"
+                            [] -> Left "Runtime error: stack underflow during conditional jump"
+    
+        update :: String -> Value -> Environment -> Environment
+        update name value = map replace
+          where
+            replace (existing, oldValue)
+                | existing == name = (existing, value)
+                | otherwise = (existing, oldValue)
 
 applyUnary :: UnaryOp -> Value -> Either String Value
 applyUnary Negate (VInt value) = Right (VInt (negate value))
