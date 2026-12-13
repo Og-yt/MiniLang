@@ -48,6 +48,39 @@ main = do
     expect "loop with non-boolean condition"
         "while (1) { print(1); }"
         (Left "Runtime error: expected a Boolean condition")
+    expect "while with missing opening parenthesis"
+        "while true) { print(1); }"
+        (Left "Syntax error: invalid while statement")
+    expect "while with invalid condition"
+        "while (1 + ) { print(1); }"
+        (Left "Syntax error: invalid while statement")
+    expect "while with missing closing parenthesis"
+        "while (true { print(1); }"
+        (Left "Syntax error: invalid while statement")
+    expect "while with missing opening brace"
+        "while (true) print(1);"
+        (Left "Syntax error: invalid while statement")
+    expect "while with missing closing brace"
+        "while (true) { print(1);"
+        (Left "Syntax error: invalid while statement")
+    expect "malformed while nested in a for and if"
+        "for (let i = 0; i < 1; i = i + 1) { if (true) { while (false { print(1); } } }"
+        (Left "Syntax error: invalid while statement")
+    expect "malformed while in else block"
+        "if (false) { print(1); } else { while () { print(2); } }"
+        (Left "Syntax error: invalid while statement")
+    expect "malformed nested while"
+        "while (true) { while (false) { print(1); } while true) {} }"
+        (Left "Syntax error: invalid while statement")
+    expect "other syntax errors inside while remain generic"
+        "while (true) { print(1) }"
+        (Left "Syntax error: could not parse the program")
+    expect "non-while syntax errors remain generic"
+        "if (true) { print(1) }"
+        (Left "Syntax error: could not parse the program")
+    expect "malformed assignment to while remains generic"
+        "while = ;"
+        (Left "Syntax error: could not parse the program")
     expect "for loop initialization, body and update"
         "for (let i = 0; i < 3; i = i + 1) { print(i); } print(i);"
         (Right [VInt 0, VInt 1, VInt 2, VInt 3])

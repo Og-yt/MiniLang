@@ -32,3 +32,5 @@ if (result == 120) {
 ```
 
 The language supports integer and Boolean literals, variables, `let` and `int` declarations, assignment, `print`, `if`/`else`, `while`, `for`, arithmetic (`+`, `-`, `*`, `/`), comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`), Boolean operators (`&&`, `||`, `!`), and parentheses. `int` is an alias for `let` for integer declarations. A `for` loop has the form `for (int i = 0; i < 3; i = i + 1) { print(i); }`; initialization, condition, and update are required. Variables are program-wide, including variables declared in `for` headers; declarations must be unique, and assignments require a prior declaration. Division truncates toward zero.
+
+Malformed `while` headers or missing body braces are reported as `Syntax error: invalid while statement`.

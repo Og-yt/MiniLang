@@ -11,6 +11,7 @@ import Language.Control.While (compileWhile, whileStatement)
 import Language.Control.For (compileFor, forStatement)
 import Language.Minilang.Environment
     ( Environment, loadVariable, newEnvironment, storeVariable )
+import Language.Minilang.Error (whileSyntaxError)
 import Language.Minilang.Types
     ( Stack,
       Code,
@@ -51,7 +52,9 @@ runSource source = do
 parseProgram :: String -> Either String Program
 parseProgram source =
     case [program | (program, "") <- readP_to_S (skipSpaces *> many statement <* eof) source] of
-        [] -> Left "Syntax error: could not parse the program"
+        [] -> case whileSyntaxError keyword symbol declaration identifier expression statement block source of
+            Just err -> Left err
+            Nothing -> Left "Syntax error: could not parse the program"
         programs -> Right (last programs)
 
 symbol :: String -> ReadP String
