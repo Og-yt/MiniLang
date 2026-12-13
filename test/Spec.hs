@@ -9,6 +9,12 @@ main = do
     expect "arithmetic and precedence"
         "print(2 + 3 * 4);"
         (Right [VInt 14])
+    expect "int declaration"
+        "int number = 7; print(number);"
+        (Right [VInt 7])
+    expect "int declaration in for loop"
+        "for (int i = 0; i < 3; i = i + 1) { print(i); } print(i);"
+        (Right [VInt 0, VInt 1, VInt 2, VInt 3])
     expect "loop and assignment"
         "let total = 1; let n = 5; while (n > 1) { total = total * n; n = n - 1; } print(total);"
         (Right [VInt 120])

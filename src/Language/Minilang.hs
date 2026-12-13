@@ -86,8 +86,19 @@ statement =
     <++ assignment
 
 declaration :: ReadP Stmt
-declaration = do
-    _ <- keyword "let"
+declaration =
+    (do
+        _ <- keyword "let"
+        name <- identifier
+        _ <- symbol "="
+        value <- expression
+        _ <- symbol ";"
+        pure (Declare name value))
+    <++ intDeclaration
+
+intDeclaration :: ReadP Stmt
+intDeclaration = do
+    _ <- keyword "int"
     name <- identifier
     _ <- symbol "="
     value <- expression
