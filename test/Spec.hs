@@ -21,6 +21,24 @@ main = do
     expect "loop with non-boolean condition"
         "while (1) { print(1); }"
         (Left "Runtime error: expected a Boolean condition")
+    expect "for loop initialization, body and update"
+        "for (let i = 0; i < 3; i = i + 1) { print(i); } print(i);"
+        (Right [VInt 0, VInt 1, VInt 2, VInt 3])
+    expect "for loop with initially false condition"
+        "for (let i = 3; i < 3; i = i + 1) { print(99); } print(i);"
+        (Right [VInt 3])
+    expect "while loop inside for"
+        "let i = 0; for (let j = 0; j < 2; j = j + 1) { i = 0; while (i < 2) { print(j * 2 + i); i = i + 1; } }"
+        (Right [VInt 0, VInt 1, VInt 2, VInt 3])
+    expect "for loop with non-boolean condition"
+        "for (let i = 0; i; i = i + 1) { print(i); }"
+        (Left "Runtime error: expected a Boolean condition")
+    expect "for loop with invalid update"
+        "for (let i = 0; i < 1; missing = i + 1) { print(i); }"
+        (Left "Runtime error: assignment to undefined variable 'missing'")
+    expect "for loop with malformed header"
+        "for (let i = 0; i < 3; i = i + 1;) { print(i); }"
+        (Left "Syntax error: could not parse the program")
     expect "conditional and booleans"
         "if (3 < 4 && !false) { print(true); } else { print(false); }"
         (Right [VBool True])

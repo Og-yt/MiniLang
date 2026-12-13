@@ -10,3 +10,4 @@ if (number == 6) {
 } else {
     print(false);
 }
+

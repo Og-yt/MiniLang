@@ -1,7 +1,8 @@
 module Language.Control.For (forStatement, compileFor) where
 
-import Language.Minilang.Types (Code, Expr, Instruction(..), Stmt(..))
-import Text.ParserCombinators.ReadP (ReadP, between)
+import Language.Control.While (compileWhile)
+import Language.Minilang.Types (Code, Expr, Stmt(..))
+import Text.ParserCombinators.ReadP (ReadP)
 
 forStatement ::
     (String -> ReadP String)
@@ -40,7 +41,6 @@ compileFor compileExpression compileBlock initial condition update body = do
         compileExpression
         compileBlock
         condition
-
         (body ++ [update])
 
     pure (initialCode ++ loopCode)

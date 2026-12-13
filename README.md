@@ -1,7 +1,7 @@
 # MiniLang
 
 MiniLang is a small language implemented in Haskell. Its pipeline parses source code, compiles it to stack-machine bytecode, and runs that bytecode in a virtual machine.
-The `while` parser and compiler are implemented in `src/Language/Control/While.hs`, with shared syntax and bytecode types in `src/Language/Minilang/Types.hs`.
+The `while` and `for` parsers and compilers are implemented in `src/Language/Control/While.hs` and `src/Language/Control/For.hs`, with shared syntax and bytecode types in `src/Language/Minilang/Types.hs`.
 
 ## Build and run
 
@@ -30,4 +30,4 @@ if (result == 120) {
 }
 ```
 
-The language supports integer and Boolean literals, variables, `let` declarations, assignment, `print`, `if`/`else`, `while`, arithmetic (`+`, `-`, `*`, `/`), comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`), Boolean operators (`&&`, `||`, `!`), and parentheses. Variables are program-wide, declarations must be unique, and assignments require a prior declaration. Division truncates toward zero.
+The language supports integer and Boolean literals, variables, `let` declarations, assignment, `print`, `if`/`else`, `while`, `for`, arithmetic (`+`, `-`, `*`, `/`), comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`), Boolean operators (`&&`, `||`, `!`), and parentheses. A `for` loop has the form `for (let i = 0; i < 3; i = i + 1) { print(i); }`; initialization, condition, and update are required. Variables are program-wide, including variables declared in `for` headers; declarations must be unique, and assignments require a prior declaration. Division truncates toward zero.
