@@ -7,9 +7,10 @@ library
   exposed-modules:     Language.Minilang
   other-modules:       Language.Control.For
                      , Language.Control.While
+                     , Language.Minilang.Environment
                      , Language.Minilang.Types
   hs-source-dirs:      src
-  build-depends:       base >=4.12 && <5
+  build-depends:       base >=4.12 && <5, array, containers
   default-language:    Haskell2010
 
 executable minilang

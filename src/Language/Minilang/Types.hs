@@ -7,9 +7,12 @@ module Language.Minilang.Types
     , Instruction(..)
     , Program
     , Code
-    , Environment
     , Stack
+    , VarIndex
+    , SymbolTable
     ) where
+
+import qualified Data.Map.Strict as Map
 
 data Value
     = VInt Integer
@@ -45,9 +48,9 @@ data Stmt
 data Instruction
     = PushInt Integer
     | PushBool Bool
-    | Load String
-    | DeclareVar String
-    | Store String
+    | Load VarIndex
+    | DeclareVar VarIndex
+    | Store VarIndex
     | ApplyUnary UnaryOp
     | ApplyBinary BinOp
     | PrintValue
@@ -58,5 +61,6 @@ data Instruction
 
 type Program = [Stmt]
 type Code = [Instruction]
-type Environment = [(String, Value)]
 type Stack = [Value]
+type VarIndex = Int
+type SymbolTable = Map.Map String VarIndex

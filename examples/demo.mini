@@ -1,13 +1,5 @@
-let number = 1;
-
-while (number <= 5) {
-    print(number);
-    number = number + 1;
+let sum = 0;
+for (let i = 0; i < 10000000; i = i + 1) {
+    sum = sum + i;
 }
-
-if (number == 6) {
-    print(true);
-} else {
-    print(false);
-}
-
+print(sum);

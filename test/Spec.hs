@@ -24,6 +24,27 @@ main = do
     expect "nested loops"
         "let i = 0; let j = 0; while (i < 2) { j = 0; while (j < 2) { print(i * 2 + j); j = j + 1; } i = i + 1; }"
         (Right [VInt 0, VInt 1, VInt 2, VInt 3])
+    expect "loop branches and backward jumps"
+        "let i = 0; let sum = 0; while (i < 1000) { if (i < 500) { sum = sum + i; } else { sum = sum + 1; } i = i + 1; } print(sum);"
+        (Right [VInt 125250])
+    expect "declaration repeated in a loop"
+        "let i = 0; while (i < 2) { let x = i; i = i + 1; }"
+        (Left "Runtime error: variable 'x' is already declared")
+    expect "unexecuted declaration does not define a variable"
+        "if (false) { let x = 1; } print(x);"
+        (Left "Runtime error: undefined variable 'x'")
+    expect "undefined names in unexecuted branches"
+        "if (false) { print(missing); } else { print(7); }"
+        (Right [VInt 7])
+    expect "declaration in executed branch remains visible"
+        "if (true) { let x = 1; } x = false; print(x);"
+        (Right [VBool False])
+    expect "declaration initializer is evaluated before duplicate check"
+        "let x = 1; let x = missing;"
+        (Left "Runtime error: undefined variable 'missing'")
+    expect "assignment expression is evaluated before target check"
+        "missing = 1 / 0;"
+        (Left "Runtime error: division by zero")
     expect "loop with non-boolean condition"
         "while (1) { print(1); }"
         (Left "Runtime error: expected a Boolean condition")
@@ -42,6 +63,9 @@ main = do
     expect "for loop with invalid update"
         "for (let i = 0; i < 1; missing = i + 1) { print(i); }"
         (Left "Runtime error: assignment to undefined variable 'missing'")
+    expect "for loop skips invalid body when condition is false"
+        "for (let i = 0; i < 0; i = i + 1) { missing = 1; } print(i);"
+        (Right [VInt 0])
     expect "for loop with malformed header"
         "for (let i = 0; i < 3; i = i + 1;) { print(i); }"
         (Left "Syntax error: could not parse the program")

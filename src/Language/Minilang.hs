@@ -3,14 +3,20 @@ module Language.Minilang
     , runSource
     ) where
 
+import Control.Monad.ST (ST, runST)
+import Data.Array (array, listArray, (!))
 import Data.Char (isAlpha, isAlphaNum, isDigit)
+import qualified Data.Map.Strict as Map
 import Language.Control.While (compileWhile, whileStatement)
 import Language.Control.For (compileFor, forStatement)
+import Language.Minilang.Environment
+    ( Environment, loadVariable, newEnvironment, storeVariable )
 import Language.Minilang.Types
     ( Stack,
-      Environment,
       Code,
       Program,
+      SymbolTable,
+      VarIndex,
       Instruction(JumpIfFalse, Halt, PushInt, PushBool, Load, DeclareVar,
                   Store, ApplyUnary, ApplyBinary, PrintValue, Jump),
       Stmt(..),
@@ -38,8 +44,9 @@ import Text.ParserCombinators.ReadP
 runSource :: String -> Either String [Value]
 runSource source = do
     statements <- parseProgram source
-    code <- compileProgram statements
-    execute code
+    let symbols = makeSymbolTable statements
+    code <- compileProgram symbols statements
+    execute symbols code
 
 parseProgram :: String -> Either String Program
 parseProgram source =
@@ -99,6 +106,15 @@ declaration =
 intDeclaration :: ReadP Stmt
 intDeclaration = do
     _ <- keyword "int"
+    name <- identifier
+    _ <- symbol "="
+    value <- expression
+    _ <- symbol ";"
+    pure (Declare name value)
+
+doubleDeclaration :: ReadP Stmt
+doubleDeclaration = do
+    _ <- keyword "double"
     name <- identifier
     _ <- symbol "="
     value <- expression
@@ -171,110 +187,149 @@ atom =
     <++ (Variable <$> identifier)
     <++ between (symbol "(") (symbol ")") expression
 
-compileProgram :: Program -> Either String Code
-compileProgram statements = do
-    body <- compileBlock statements
+makeSymbolTable :: Program -> SymbolTable
+makeSymbolTable statements = Map.fromList (zip uniqueNames [0..])
+    where
+        uniqueNames = Map.keys (Map.fromList [(name, ()) | name <- concatMap statementNames statements])
+
+        statementNames (Declare name value) = name : expressionNames value
+        statementNames (Assign name value) = name : expressionNames value
+        statementNames (Print value) = expressionNames value
+        statementNames (If condition yes no) =
+            expressionNames condition ++ concatMap statementNames (yes ++ no)
+        statementNames (While condition body) =
+            expressionNames condition ++ concatMap statementNames body
+        statementNames (For initial condition update body) =
+            statementNames initial ++ expressionNames condition
+                ++ statementNames update ++ concatMap statementNames body
+
+        expressionNames (IntLiteral _) = []
+        expressionNames (BoolLiteral _) = []
+        expressionNames (Variable name) = [name]
+        expressionNames (Unary _ value) = expressionNames value
+        expressionNames (Binary _ left right) = expressionNames left ++ expressionNames right
+
+resolveVariable :: SymbolTable -> String -> Either String VarIndex
+resolveVariable symbols name =
+    case Map.lookup name symbols of
+        Just index -> Right index
+        Nothing -> Left ("Compile error: missing variable '" ++ name ++ "' in symbol table")
+
+compileProgram :: SymbolTable -> Program -> Either String Code
+compileProgram symbols statements = do
+    body <- compileBlock symbols statements
     pure (body ++ [Halt])
 
-compileBlock :: [Stmt] -> Either String Code
-compileBlock statements = concat <$> mapM compileStatement statements
+compileBlock :: SymbolTable -> [Stmt] -> Either String Code
+compileBlock symbols statements = concat <$> mapM (compileStatement symbols) statements
 
-compileStatement :: Stmt -> Either String Code
-compileStatement (Declare name value) = do
-    compiled <- compileExpression value
-    pure (compiled ++ [DeclareVar name])
-compileStatement (Assign name value) = do
-    compiled <- compileExpression value
-    pure (compiled ++ [Store name])
-compileStatement (Print value) = do
-    compiled <- compileExpression value
+compileStatement :: SymbolTable -> Stmt -> Either String Code
+compileStatement symbols (Declare name value) = do
+    index <- resolveVariable symbols name
+    compiled <- compileExpression symbols value
+    pure (compiled ++ [DeclareVar index])
+compileStatement symbols (Assign name value) = do
+    index <- resolveVariable symbols name
+    compiled <- compileExpression symbols value
+    pure (compiled ++ [Store index])
+compileStatement symbols (Print value) = do
+    compiled <- compileExpression symbols value
     pure (compiled ++ [PrintValue])
-compileStatement (If condition yes no) = do
-    conditionCode <- compileExpression condition
-    yesCode <- compileBlock yes
-    noCode <- compileBlock no
+compileStatement symbols (If condition yes no) = do
+    conditionCode <- compileExpression symbols condition
+    yesCode <- compileBlock symbols yes
+    noCode <- compileBlock symbols no
     pure (conditionCode
         ++ [JumpIfFalse (length yesCode + 1)]
         ++ yesCode
         ++ [Jump (length noCode)]
         ++ noCode)
-compileStatement (While condition body) =
-    compileWhile compileExpression compileBlock condition body
-compileStatement (For initial condition update body) =
-    compileFor compileExpression compileBlock initial condition update body
+compileStatement symbols (While condition body) =
+    compileWhile (compileExpression symbols) (compileBlock symbols) condition body
+compileStatement symbols (For initial condition update body) =
+    compileFor (compileExpression symbols) (compileBlock symbols) initial condition update body
 
-compileExpression :: Expr -> Either String Code
-compileExpression (IntLiteral value) = Right [PushInt value]
-compileExpression (BoolLiteral value) = Right [PushBool value]
-compileExpression (Variable name) = Right [Load name]
-compileExpression (Unary operator value) = do
-    compiled <- compileExpression value
+compileExpression :: SymbolTable -> Expr -> Either String Code
+compileExpression _ (IntLiteral value) = Right [PushInt value]
+compileExpression _ (BoolLiteral value) = Right [PushBool value]
+compileExpression symbols (Variable name) = do
+    index <- resolveVariable symbols name
+    pure [Load index]
+compileExpression symbols (Unary operator value) = do
+    compiled <- compileExpression symbols value
     pure (compiled ++ [ApplyUnary operator])
-compileExpression (Binary operator left right) = do
-    leftCode <- compileExpression left
-    rightCode <- compileExpression right
+compileExpression symbols (Binary operator left right) = do
+    leftCode <- compileExpression symbols left
+    rightCode <- compileExpression symbols right
     pure (leftCode ++ rightCode ++ [ApplyBinary operator])
 
-execute :: Code -> Either String [Value]
-execute code = run 0 [] [] []
+execute :: SymbolTable -> Code -> Either String [Value]
+execute symbols code = runST $ do
+    environment <- newEnvironment (Map.size symbols)
+    run 0 [] environment []
     where
-        run :: Int -> Stack -> Environment -> [Value] -> Either String [Value]
+        codeLength = length code
+        instructions = listArray (0, codeLength - 1) code
+        names = array (0, Map.size symbols - 1) [(index, name) | (name, index) <- Map.toList symbols]
+
+        run :: Int -> Stack -> Environment s -> [Value] -> ST s (Either String [Value])
         run pc stack environment output
-            | pc < 0 || pc >= length code = Left "Runtime error: program counter out of bounds"
+            | pc < 0 || pc >= codeLength = pure (Left "Runtime error: program counter out of bounds")
             | otherwise =
-                case code !! pc of
-                    Halt -> Right (reverse output)
+                case instructions ! pc of
+                    Halt -> pure (Right (reverse output))
                     PushInt value -> run (pc + 1) (VInt value : stack) environment output
                     PushBool value -> run (pc + 1) (VBool value : stack) environment output
-                    Load name ->
-                        case lookup name environment of
-                            Nothing -> Left ("Runtime error: undefined variable '" ++ name ++ "'")
+                    Load index -> do
+                        existing <- loadVariable environment index
+                        case existing of
+                            Nothing -> pure (Left ("Runtime error: undefined variable '" ++ names ! index ++ "'"))
                             Just value -> run (pc + 1) (value : stack) environment output
-                    DeclareVar name ->
-                        case stack of
-                            value:remaining
-                                | name `elem` map fst environment ->
-                                    Left ("Runtime error: variable '" ++ name ++ "' is already declared")
-                                | otherwise ->
-                                    run (pc + 1) remaining ((name, value) : environment) output
-                            [] -> Left "Runtime error: stack underflow during declaration"
-                    Store name ->
-                        case (stack, lookup name environment) of
-                            (value:remaining, Just _) ->
-                                run (pc + 1) remaining (update name value environment) output
-                            (_:_, Nothing) ->
-                                Left ("Runtime error: assignment to undefined variable '" ++ name ++ "'")
-                            ([], _) -> Left "Runtime error: stack underflow during assignment"
-                    ApplyUnary operator ->
+                    DeclareVar index ->
                         case stack of
                             value:remaining -> do
-                                result <- applyUnary operator value
-                                run (pc + 1) (result : remaining) environment output
-                            [] -> Left "Runtime error: stack underflow during unary operation"
+                                existing <- loadVariable environment index
+                                case existing of
+                                    Just _ -> pure (Left ("Runtime error: variable '" ++ names ! index ++ "' is already declared"))
+                                    Nothing -> do
+                                        storeVariable environment index value
+                                        run (pc + 1) remaining environment output
+                            [] -> pure (Left "Runtime error: stack underflow during declaration")
+                    Store index ->
+                        case stack of
+                            value:remaining -> do
+                                existing <- loadVariable environment index
+                                case existing of
+                                    Just _ -> do
+                                        storeVariable environment index value
+                                        run (pc + 1) remaining environment output
+                                    Nothing -> pure (Left ("Runtime error: assignment to undefined variable '" ++ names ! index ++ "'"))
+                            [] -> pure (Left "Runtime error: stack underflow during assignment")
+                    ApplyUnary operator ->
+                        case stack of
+                            value:remaining ->
+                                case applyUnary operator value of
+                                    Left err -> pure (Left err)
+                                    Right result -> run (pc + 1) (result : remaining) environment output
+                            [] -> pure (Left "Runtime error: stack underflow during unary operation")
                     ApplyBinary operator ->
                         case stack of
-                            right:left:remaining -> do
-                                result <- applyBinary operator left right
-                                run (pc + 1) (result : remaining) environment output
-                            _ -> Left "Runtime error: stack underflow during binary operation"
+                            right:left:remaining ->
+                                case applyBinary operator left right of
+                                    Left err -> pure (Left err)
+                                    Right result -> run (pc + 1) (result : remaining) environment output
+                            _ -> pure (Left "Runtime error: stack underflow during binary operation")
                     PrintValue ->
                         case stack of
                             value:remaining -> run (pc + 1) remaining environment (value : output)
-                            [] -> Left "Runtime error: stack underflow during print"
+                            [] -> pure (Left "Runtime error: stack underflow during print")
                     Jump offset -> run (pc + 1 + offset) stack environment output
                     JumpIfFalse offset ->
                         case stack of
                             VBool False:remaining -> run (pc + 1 + offset) remaining environment output
                             VBool True:remaining -> run (pc + 1) remaining environment output
-                            VInt _: _ -> Left "Runtime error: expected a Boolean condition"
-                            [] -> Left "Runtime error: stack underflow during conditional jump"
-    
-        update :: String -> Value -> Environment -> Environment
-        update name value = map replace
-          where
-            replace (existing, oldValue)
-                | existing == name = (existing, value)
-                | otherwise = (existing, oldValue)
+                            VInt _: _ -> pure (Left "Runtime error: expected a Boolean condition")
+                            [] -> pure (Left "Runtime error: stack underflow during conditional jump")
 
 applyUnary :: UnaryOp -> Value -> Either String Value
 applyUnary Negate (VInt value) = Right (VInt (negate value))
