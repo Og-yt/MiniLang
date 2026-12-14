@@ -1,10 +1,9 @@
-﻿using System;
-using System.Data;
+﻿using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Forms.Design;
 using System.Windows.Input;
 using Microsoft.Win32;
 
@@ -191,10 +190,116 @@ namespace MiniLang.Editor
                 SaveFile();
                 e.Handled = true;
             }
+            else if (e.Key == Key.F5)
+            {
+                RunMiniLangClick(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
+        }
+
+        private async void RunMiniLangClick(
+            object sender, RoutedEventArgs e
+        )
+        {
+            if (!RunButton.IsEnabled)
+            {
+                return;
+            }
+
+            RunButton.IsEnabled = false;
+            OutputText.Clear();
+            OutputText.Text = "Running MiniLang...";
+
+            try
+            {
+                string projectRoot = FindProjectRoot();
+                ProcessStartInfo startInfo = new()
+                {
+                    FileName = "cabal",
+                    WorkingDirectory = projectRoot,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                startInfo.ArgumentList.Add("run");
+                startInfo.ArgumentList.Add("minilang");
+
+                using Process process = new()
+                {
+                    StartInfo = startInfo
+                };
+
+                if (!process.Start())
+                {
+                    throw new InvalidOperationException("Could not start the MiniLang process.");
+                }
+
+                Task<string> standardOutputTask = process.StandardOutput.ReadToEndAsync();
+                Task<string> standardErrorTask = process.StandardError.ReadToEndAsync();
+
+                await process.StandardInput.WriteAsync(CodeEditor.Text);
+                process.StandardInput.Close();
+                await process.WaitForExitAsync();
+
+                string standardOutput = await standardOutputTask;
+                string standardError = await standardErrorTask;
+                OutputText.Text = standardOutput + standardError;
+
+                if (process.ExitCode != 0)
+                {
+                    OutputText.Text +=
+                        $"{Environment.NewLine}MiniLang exited with code {process.ExitCode}.";
+                }
+            }
+            catch (Win32Exception ex)
+            {
+                OutputText.Text = $"Could not start Cabal. Make sure Cabal is installed and available on PATH.{Environment.NewLine}{ex.Message}";
+            }
+            catch (IOException ex)
+            {
+                OutputText.Text = ex.Message;
+            }
+            catch (InvalidOperationException ex)
+            {
+                OutputText.Text = ex.Message;
+            }
+            finally
+            {
+                RunButton.IsEnabled = true;
+            }
+        }
+
+        private static string FindProjectRoot()
+        {
+            string[] startDirectories =
+            [
+                AppContext.BaseDirectory,
+                Environment.CurrentDirectory
+            ];
+
+            foreach (string startDirectory in startDirectories)
+            {
+                DirectoryInfo? directory = new(startDirectory);
+
+                while (directory is not null)
+                {
+                    if (File.Exists(Path.Combine(directory.FullName, "minilang.cabal")))
+                    {
+                        return directory.FullName;
+                    }
+
+                    directory = directory.Parent;
+                }
+            }
+
+            throw new DirectoryNotFoundException(
+                "Could not find minilang.cabal. Run the editor from within the MiniLang repository.");
         }
 
         // Update line numbers
-        private void CodeEditor.TextChanged(
+        private void CodeEditorTextChanged(
             object sender, TextChangedEventArgs e
         )
         {
@@ -228,14 +333,14 @@ namespace MiniLang.Editor
             }
 
             int index = CodeEditor.CaretIndex;
-            int line = CodeEditor.GetLineIndexFormCharacterIndex(index);
+            int line = CodeEditor.GetLineIndexFromCharacterIndex(index);
 
             if (line < 0)
             {
                 return;
             }
 
-            int column = index - CodeEditor.GetLineIndexFormCharacterIndex(line);
+            int column = index - CodeEditor.GetCharacterIndexFromLineIndex(line);
 
             StatusText.Text = $"Ln {line + 1}, Col {column + 1}";
         }

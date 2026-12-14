@@ -10,7 +10,7 @@
     Height="1100"
     Background="#1E1E1E"
     Foreground="#D4D4D4"
-    PreviewKeyDown="Window_KeyDown"
+    PreviewKeyDown="WindowKeyDown"
     mc:Ignorable="d">
 
     <Window.Resources>
@@ -35,19 +35,25 @@
 
                 <MenuItem Header="Open File"
                     Foreground="Black"
-                    Click="OpenFile_Click"/>
+                    Click="OpenFileClick"/>
 
                 <MenuItem Header="Open Folder"
                     Foreground="Black"
-                    Click="OpenFolder_Click"/>
+                    Click="OpenFolderClick"/>
 
                 <Separator/>
 
                 <MenuItem Header="Save"
                     Foreground="Black"
                     InputGestureText="Ctrl+S"
-                    Click="Save_Click"/>
+                    Click="SaveFileClick"/>
 
+            </MenuItem>
+
+            <MenuItem Header="_Run">
+                <MenuItem Header="Run MiniLang"
+                    InputGestureText="F5"
+                    Click="RunMiniLangClick"/>
             </MenuItem>
 
         </Menu>
@@ -91,19 +97,7 @@
                     FontFamily="Segoe MDL2 Assets"
                     FontSize="23"
                     Height="48"
-                    Click="ToggleExplorer_Click"/>
-
-                <Button Content="&#xE838;"
-                    FontFamily="Segoe MDL2 Assets"
-                    FontSize="23"
-                    Height="48"
-                    Click="ToggleSettings_Click"/>
-
-                <Button Content="&#xE74E;"
-                    FontFamily="Segoe MDL2 Assets"
-                    FontSize="23"
-                    Height="48"
-                    Click="ToggleAnother_Click"/>
+                    Click="ToggleExplorerClick"/>
 
             </StackPanel>
 
@@ -121,9 +115,9 @@
                     Background="#252526"
                     Foreground="#CCCCCC"
                     BorderThickness="0"
-                    MouseDoubleClick="FileTree_DoubleClick"/>
+                    MouseDoubleClick="FileTreeDoubleClick">
 
-                    <TreeViewItem.Resources>
+                    <TreeView.Resources>
 
                         <Style TargetType="TreeViewItem">
 
@@ -131,7 +125,7 @@
 
                         </Style>
 
-                    </TreeViewItem.Resources>
+                    </TreeView.Resources>
 
                 </TreeView>
 
@@ -142,7 +136,6 @@
                 Width="4"
                 Background="#333333"
                 HorizontalAlignment="Stretch"
-                Background="#333333"
                 VerticalAlignment="Stretch"/>
 
             <!-- Editor area -->
@@ -153,21 +146,36 @@
                     Background="#2D2D3D"
                     Height="35">
 
-                    <TextBlock x:Name="FileTab"
-                        Text="Untitled"
-                        Margin="15,0"
-                        VerticalAlignment="Center"/>
+                    <DockPanel>
+                        <Button x:Name="RunButton"
+                            DockPanel.Dock="Right"
+                            Content="Run MiniLang"
+                            Margin="4"
+                            Padding="8,2"
+                            Click="RunMiniLangClick"/>
+                        <TextBlock x:Name="FileTab"
+                            Text="Untitled"
+                            Margin="15,0"
+                            VerticalAlignment="Center"/>
+                    </DockPanel>
 
                 </Border>
 
                 <Grid>
 
-                    <Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="5"/>
+                        <RowDefinition Height="160"/>
+                    </Grid.RowDefinitions>
 
-                        <ColumnDefinition Width="55"/>
-                        <ColumnDefinition Width="*"/>
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
 
-                    </Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="55"/>
+                            <ColumnDefinition Width="*"/>
+
+                        </Grid.ColumnDefinitions>
 
                     <!-- Line numbers -->
                     <ScrollViewer x:Name="LineNumberScroll"
@@ -201,12 +209,34 @@
                              TextWrapping="NoWrap"
                              VerticalScrollBarVisibility="Auto"
                              HorizontalScrollBarVisibility="Auto"
-                             TextChanged="CodeEditor_TextChanged"
-                             SelectionChanged="CodeEditor_SelectionChanged"
-                             ScrollViewer.ScrollChanged="Editor_ScrollChanged"/>
+                             TextChanged="CodeEditorTextChanged"
+                             SelectionChanged="CodeEditorSelectionChanged"
+                             ScrollViewer.ScrollChanged="EditorScrollChanged"/>
+
+                    </Grid>
+                    <GridSplitter Grid.Row="1"
+                        Height="5"
+                        HorizontalAlignment="Stretch"
+                        Background="#333333"/>
+                    <DockPanel Grid.Row="2" Background="#1E1E1E">
+                        <TextBlock DockPanel.Dock="Top"
+                            Text="OUTPUT"
+                            Margin="8,5"
+                            Foreground="#CCCCCC"/>
+                        <TextBox x:Name="OutputText"
+                            IsReadOnly="True"
+                            AcceptsReturn="True"
+                            TextWrapping="NoWrap"
+                            VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Auto"
+                            Background="#1E1E1E"
+                            Foreground="#D4D4D4"
+                            FontFamily="Consolas"
+                            BorderThickness="0"
+                            Padding="8"/>
+                    </DockPanel>
 
                 </Grid>
-
             </DockPanel>
 
         </Grid>
