@@ -15,6 +15,28 @@ cabal test
 
 The executable also reads source code from standard input when no file name is given.
 
+## Windows editor
+
+The WPF editor requires the .NET 11 SDK, GHC, and Cabal on PATH. From this
+directory, start it with:
+
+```text
+dotnet run --project editor\src\MiniLang.Editor
+```
+
+Enter or open MiniLang code, then click **Run MiniLang** or press **F5**. The
+current editor text, including unsaved changes, is sent to `cabal run minilang`,
+and its output appears in the output panel. Syntax colors are based on the
+match rules in `highlight/syntaxes/mini.tmLanguage.json`, shared with the VS
+Code extension. The editor currently supports that file's match and capture
+rules; TextMate begin/end or include rules are not supported.
+
+Run the editor's grammar checks with:
+
+```text
+dotnet run --project editor\test\MiniLang.Editor.Tests
+```
+
 ## Language
 
 ```text

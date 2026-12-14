@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,6 +16,21 @@ namespace MiniLang.Editor
         public MainWindow()
         {
             InitializeComponent();
+            CodeEditor.TextArea.Caret.PositionChanged += CodeEditorCaretPositionChanged;
+
+            try
+            {
+                string path = Path.Combine(AppContext.BaseDirectory, "mini.tmLanguage.json");
+                CodeEditor.TextArea.TextView.LineTransformers.Add(
+                    new MiniLangColorizer(MiniLangGrammar.Load(path)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                or JsonException or ArgumentException or FormatException
+                or InvalidOperationException or KeyNotFoundException)
+            {
+                MessageBox.Show($"Could not load MiniLang highlighting: {ex.Message}",
+                    "MiniLang.Editor", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         // Open a file
@@ -298,29 +313,7 @@ namespace MiniLang.Editor
                 "Could not find minilang.cabal. Run the editor from within the MiniLang repository.");
         }
 
-        // Update line numbers
-        private void CodeEditorTextChanged(
-            object sender, TextChangedEventArgs e
-        )
-        {
-            if (LineNumbers == null)
-            {
-                return;
-            }
-
-            int count = CodeEditor.Text.Count(c => c == '\n') + 1;
-            LineNumbers.Text = string.Join(
-                "\n",
-                Enumerable.Range(1, count)
-            );
-
-            UpdateStatus();
-        }
-
-        // Update cursor position
-        private void CodeEditorSelectionChanged(
-            object sender, RoutedEventArgs e
-        )
+        private void CodeEditorCaretPositionChanged(object? sender, EventArgs e)
         {
             UpdateStatus();
         }
@@ -332,25 +325,7 @@ namespace MiniLang.Editor
                 return;
             }
 
-            int index = CodeEditor.CaretIndex;
-            int line = CodeEditor.GetLineIndexFromCharacterIndex(index);
-
-            if (line < 0)
-            {
-                return;
-            }
-
-            int column = index - CodeEditor.GetCharacterIndexFromLineIndex(line);
-
-            StatusText.Text = $"Ln {line + 1}, Col {column + 1}";
-        }
-
-        // Synchronize line number scrolling
-        private void EditorScrollChanged(
-            object sender, ScrollChangedEventArgs e
-        )
-        {
-            LineNumberScroll?.ScrollToVerticalOffset(e.VerticalOffset);
+            StatusText.Text = $"Ln {CodeEditor.TextArea.Caret.Line}, Col {CodeEditor.TextArea.Caret.Column}";
         }
 
         // Show or hide explorer
