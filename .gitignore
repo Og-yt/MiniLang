@@ -5,3 +5,10 @@
 /dist-newstyle/cache/improved-plan
 **/bin/
 **/obj/
+
+syntax/out
+syntax/dist
+syntax/node_modules
+syntax/.vscode
+syntax/.vscode-test/
+syntax/*.vsix
