@@ -16,6 +16,10 @@
                 {
                     "match": "\\b(if|else|for|while|switch|case|default|break|continue|goto|return|\\#include|\\#define|\\#ifdef|\\#ifndef|\\#endif|\\#error|\\#pragma|defined)\\b",
                     "name": "control.c"
+                },
+                {
+                    "match": "\\b(true|false)\\b",
+                    "name": "constant.language.c"
                 }
             ]
         }
