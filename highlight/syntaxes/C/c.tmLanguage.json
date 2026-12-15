@@ -10,7 +10,7 @@
         "keywords": {
             "patterns": [
                 {
-                    "match": "\\b(int|char|float|double|long|short|void|_Bool|_Complex|_Imaginary|size_t|ptrdiff_t|intptr_t|uintptr_t|NULL|enum|struct|union|typedef|const|volatile|static|extern|register|inline|restrict|sizeof|auto|signed|unsigned|static_cast|dynamic_cast|reinterpret_cast|const_cast|constexpr)\\b",
+                    "match": "\\b(int|char|float|double|long|short|void|_Bool|_Complex|_Imaginary|size_t|ptrdiff_t|intptr_t|uintptr_t|NULL|enum|struct|union|typedef|const|volatile|static|extern|register|inline|restrict|sizeof|auto|signed|unsigned|static_cast|dynamic_cast|reinterpret_cast|const_cast|constexpr|alignas|alignof|thread_local|__attribute__|uint|bool|uint8_t|uint16_t|uint32_t|uint64_t|int8_t|int16_t|int32_t|int64_t|char16_t|char32_t|wchar_t)\\b",
                     "name": "keyword.c"
                 },
                 {
