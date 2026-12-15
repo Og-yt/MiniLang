@@ -14,7 +14,7 @@
                     "name": "keyword.c"
                 },
                 {
-                    "match": "\\b(if|else|for|while|switch|case|default|break|continue|goto|return|#include|#define|#ifdef|#ifndef|#endif|#error|#pragma|defined)\\b",
+                    "match": "\\b(if|else|for|while|switch|case|default|break|continue|goto|return|\\#include|\\#define|\\#ifdef|\\#ifndef|\\#endif|\\#error|\\#pragma|defined)\\b",
                     "name": "control.c"
                 }
             ]
