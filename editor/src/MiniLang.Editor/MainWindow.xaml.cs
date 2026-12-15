@@ -212,6 +212,39 @@ namespace MiniLang.Editor
             }
         }
 
+        // Apply highlighting based on selected language
+        private void LanguageSelector_SelectionChanged(
+            object sender, SelectionChangedEventArgs e
+        )
+        {
+            // Apply syntax highlighting based on selected language
+            if (LanguageSelector.SelectedItem is ComboBoxItem selectedItem)
+            {
+                string language = selectedItem.Content.ToString();
+                switch (language)
+                {
+                    case "MiniLang":
+                        // Apply MiniLang highlighting
+                        break;
+                    case "Haskell":
+                        // Apply Haskell highlighting
+                        break;
+                    case "C":
+                        // Apply C highlighting
+                        break;
+                    case "C++":
+                        // Apply C++ highlighting
+                        break;
+                    case "ARM64":
+                        // Apply ARM64 highlighting
+                        break;
+                    case "x86-64":
+                        // Apply x86-64 highlighting
+                        break;
+                }
+            }
+        }
+
         private async void RunMiniLangClick(
             object sender, RoutedEventArgs e
         )

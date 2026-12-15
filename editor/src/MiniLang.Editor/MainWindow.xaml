@@ -70,6 +70,23 @@
                     Foreground="White"
                     VerticalAlignment="Center"/>
 
+                <!-- Select language -->
+                <ComboBox x:Name="LanguageSelector"
+                    DockPanel.Dock="Right"
+                    Width="120"
+                    Margin="8,0"
+                    VerticalAlignment="Center"
+                    SelectionChanged="LanguageSelector_SelectionChanged">
+
+                    <ComboBoxItem Content="MiniLang" IsSelected="True"/>
+                    <ComboBoxItem Content="Haskell"/>
+                    <ComboBoxItem Content="C"/>
+                    <ComboBoxItem Content="C++"/>
+                    <ComboBoxItem Content="ARM64"/>
+                    <ComboBoxItem Content="x86-64"/>
+                    
+                </ComboBox>
+
                 <TextBlock x:Name="StatusText"
                     Text="Ln 1, Col 1"
                     Foreground="White"
