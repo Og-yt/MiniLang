@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\..\..\highlight\syntaxes\mini.tmLanguage.json"
+    <Content Include="..\..\..\highlight\syntaxes\minilang\mini.tmLanguage.json"
              Link="mini.tmLanguage.json"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

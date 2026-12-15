@@ -1,4 +1,4 @@
-# MiniLang
+﻿# MiniLang
 
 MiniLang is a small language implemented in Haskell. Its pipeline parses source code, compiles it to stack-machine bytecode, and runs that bytecode in a virtual machine.
 The `while` and `for` parsers and compilers are implemented in `src/Language/Control/While.hs` and `src/Language/Control/For.hs`, with shared syntax and bytecode types in `src/Language/Minilang/Types.hs`.
@@ -27,7 +27,7 @@ dotnet run --project editor\src\MiniLang.Editor
 Enter or open MiniLang code, then click **Run MiniLang** or press **F5**. The
 current editor text, including unsaved changes, is sent to `cabal run minilang`,
 and its output appears in the output panel. Syntax colors are based on the
-match rules in `highlight/syntaxes/mini.tmLanguage.json`, shared with the VS
+match rules in `highlight/syntaxes/minilang/mini.tmLanguage.json`, shared with the VS
 Code extension. The editor currently supports that file's match and capture
 rules; TextMate begin/end or include rules are not supported.
 

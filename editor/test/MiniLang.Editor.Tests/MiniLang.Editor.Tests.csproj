@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\MiniLang.Editor\MiniLangGrammar.cs" Link="MiniLangGrammar.cs" />
-    <Content Include="..\..\..\highlight\syntaxes\mini.tmLanguage.json"
+    <Content Include="..\..\..\highlight\syntaxes\minilang\mini.tmLanguage.json"
              Link="mini.tmLanguage.json"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -1,4 +1,4 @@
-{
+﻿{
     "name": "minilang-syntax",
     "displayName": "",
     "description": "",
@@ -33,7 +33,7 @@
             {
                 "language": "minilang",
                 "scopeName": "source.mini",
-                "path": "./syntaxes/mini.tmLanguage.json"
+                "path": "./syntaxes/minilang/mini.tmLanguage.json"
             }
         ]
     },
