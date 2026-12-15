@@ -17,12 +17,15 @@ import qualified Data.Map.Strict as Map
 data Value
     = VInt Integer
     | VBool Bool
+    | VArray [Integer]
     deriving (Eq, Show)
 
 data Expr
     = IntLiteral Integer
     | BoolLiteral Bool
     | Variable String
+    | Index Expr Expr
+    | Length Expr
     | Unary UnaryOp Expr
     | Binary BinOp Expr Expr
     deriving (Eq, Show)
@@ -43,6 +46,12 @@ data Stmt
     | If Expr [Stmt] [Stmt]
     | While Expr [Stmt]
     | For Stmt Expr Stmt [Stmt]
+
+    -- Array<int> arr = [5,3,1,2,4];
+    | ArrayDeclare String [Expr]
+
+    -- Array element assignment: arr[0] = 5;
+    | ArrayAssign String Expr Expr
     deriving (Eq, Show)
 
 data Instruction
@@ -54,6 +63,10 @@ data Instruction
     | ApplyUnary UnaryOp
     | ApplyBinary BinOp
     | PrintValue
+    | BuildArray Int
+    | IndexArray
+    | StoreIndex VarIndex
+    | ArrayLen
     | Jump Int
     | JumpIfFalse Int
     | Halt

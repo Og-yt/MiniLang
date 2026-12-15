@@ -23,3 +23,4 @@ storeVariable :: Environment s -> VarIndex -> Value -> ST s ()
 storeVariable env index value = case value of
     VInt n -> n `seq` writeArray env index (Just value)
     VBool b -> b `seq` writeArray env index (Just value)
+    VArray items -> sum items `seq` writeArray env index (Just value)

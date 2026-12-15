@@ -111,6 +111,27 @@ main = do
     expect "division by zero"
         "print(1 / 0);"
         (Left "Runtime error: division by zero")
+    expect "array declaration, index and len"
+        "Array<int> arr = [5,3,1,2,4]; print(arr[0]); print(arr[4]); print(len(arr));"
+        (Right [VInt 5, VInt 4, VInt 5])
+    expect "array print"
+        "Array<int> arr = [5, 3, 1]; print(arr);"
+        (Right [VArray [5, 3, 1]])
+    expect "array element assignment"
+        "Array<int> arr = [1, 2, 3]; arr[1] = arr[0] + 10; print(arr);"
+        (Right [VArray [1, 11, 3]])
+    expect "array sum in loop"
+        "Array<int> a = [5,3,1,2,4]; int s = 0; for (int i = 0; i < len(a); i = i + 1) { s = s + a[i]; } print(s);"
+        (Right [VInt 15])
+    expect "empty array"
+        "Array<int> a = []; print(len(a));"
+        (Right [VInt 0])
+    expect "array index out of range"
+        "Array<int> a = [1]; print(a[1]);"
+        (Left "Runtime error: array index 1 is out of range (length 1)")
+    expect "array elements must be integers"
+        "Array<int> a = [1, true];"
+        (Left "Runtime error: Array<int> elements must be integers")
 
 expect :: String -> String -> Either String [Value] -> IO ()
 expect label source expected =

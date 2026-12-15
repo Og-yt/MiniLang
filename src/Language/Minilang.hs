@@ -12,19 +12,36 @@ import Language.Control.For (compileFor, forStatement)
 import Language.Minilang.Environment
     ( Environment, loadVariable, newEnvironment, storeVariable )
 import Language.Minilang.Error (whileSyntaxError)
+import Language.Stdlib.Array (arrayIndex, arrayLength, arrayUpdate, buildArray)
 import Language.Minilang.Types
-    ( Stack,
-      Code,
-      Program,
-      SymbolTable,
-      VarIndex,
-      Instruction(JumpIfFalse, Halt, PushInt, PushBool, Load, DeclareVar,
-                  Store, ApplyUnary, ApplyBinary, PrintValue, Jump),
-      Stmt(..),
-      BinOp(..),
-      UnaryOp(..),
-      Expr(..),
-      Value(..) )
+    ( Stack
+    , Code
+    , Program
+    , SymbolTable
+    , VarIndex
+    , Instruction
+        ( JumpIfFalse
+        , Halt
+        , PushInt
+        , PushBool
+        , Load
+        , DeclareVar
+        , Store
+        , ApplyUnary
+        , ApplyBinary
+        , PrintValue
+        , BuildArray
+        , IndexArray
+        , StoreIndex
+        , ArrayLen
+        , Jump
+        )
+    , Stmt(..)
+    , BinOp(..)
+    , UnaryOp(..)
+    , Expr(..)
+    , Value(..) 
+    )
 
 import Text.ParserCombinators.ReadP
     ( ReadP
@@ -37,6 +54,7 @@ import Text.ParserCombinators.ReadP
     , pfail
     , readP_to_S
     , satisfy
+    , sepBy
     , skipSpaces
     , string
     , (<++)
@@ -93,6 +111,7 @@ statement =
     <++ ifStatement
     <++ whileStatement keyword symbol expression block
     <++ forStatement keyword symbol declaration identifier expression block
+    <++ arrayAssignment
     <++ assignment
 
 declaration :: ReadP Stmt
@@ -105,6 +124,30 @@ declaration =
         _ <- symbol ";"
         pure (Declare name value))
     <++ intDeclaration
+    <++ arrayDeclaration
+
+-- Array<int> arr = [5, 3, 1, 2, 4];
+arrayDeclaration :: ReadP Stmt
+arrayDeclaration = do
+    _ <- keyword "Array"
+    _ <- symbol "<"
+    _ <- keyword "int"
+    _ <- symbol ">"
+    name <- identifier
+    _ <- symbol "="
+    elements <- between (symbol "[") (symbol "]") (expression `sepBy` symbol ",")
+    _ <- symbol ";"
+    pure (ArrayDeclare name elements)
+
+-- arr[0] = 5;
+arrayAssignment :: ReadP Stmt
+arrayAssignment = do
+    name <- identifier
+    position <- between (symbol "[") (symbol "]") expression
+    _ <- symbol "="
+    value <- expression
+    _ <- symbol ";"
+    pure (ArrayAssign name position value)
 
 intDeclaration :: ReadP Stmt
 intDeclaration = do
@@ -187,8 +230,15 @@ atom =
     (BoolLiteral True <$ keyword "true")
     <++ (BoolLiteral False <$ keyword "false")
     <++ (IntLiteral <$> integer)
-    <++ (Variable <$> identifier)
+    <++ (Length <$> (keyword "len" *> between (symbol "(") (symbol ")") expression))
+    <++ indexOrVariable
     <++ between (symbol "(") (symbol ")") expression
+
+indexOrVariable :: ReadP Expr
+indexOrVariable = do
+    name <- identifier
+    (Index (Variable name) <$> between (symbol "[") (symbol "]") expression)
+        <++ pure (Variable name)
 
 makeSymbolTable :: Program -> SymbolTable
 makeSymbolTable statements = Map.fromList (zip uniqueNames [0..])
@@ -198,6 +248,9 @@ makeSymbolTable statements = Map.fromList (zip uniqueNames [0..])
         statementNames (Declare name value) = name : expressionNames value
         statementNames (Assign name value) = name : expressionNames value
         statementNames (Print value) = expressionNames value
+        statementNames (ArrayDeclare name values) = name : concatMap expressionNames values
+        statementNames (ArrayAssign name position value) =
+            name : expressionNames position ++ expressionNames value
         statementNames (If condition yes no) =
             expressionNames condition ++ concatMap statementNames (yes ++ no)
         statementNames (While condition body) =
@@ -209,6 +262,8 @@ makeSymbolTable statements = Map.fromList (zip uniqueNames [0..])
         expressionNames (IntLiteral _) = []
         expressionNames (BoolLiteral _) = []
         expressionNames (Variable name) = [name]
+        expressionNames (Index array position) = expressionNames array ++ expressionNames position
+        expressionNames (Length array) = expressionNames array
         expressionNames (Unary _ value) = expressionNames value
         expressionNames (Binary _ left right) = expressionNames left ++ expressionNames right
 
@@ -238,6 +293,15 @@ compileStatement symbols (Assign name value) = do
 compileStatement symbols (Print value) = do
     compiled <- compileExpression symbols value
     pure (compiled ++ [PrintValue])
+compileStatement symbols (ArrayDeclare name values) = do
+    index <- resolveVariable symbols name
+    compiled <- mapM (compileExpression symbols) values
+    pure (concat compiled ++ [BuildArray (length values), DeclareVar index])
+compileStatement symbols (ArrayAssign name position value) = do
+    index <- resolveVariable symbols name
+    positionCode <- compileExpression symbols position
+    valueCode <- compileExpression symbols value
+    pure (positionCode ++ valueCode ++ [StoreIndex index])
 compileStatement symbols (If condition yes no) = do
     conditionCode <- compileExpression symbols condition
     yesCode <- compileBlock symbols yes
@@ -258,6 +322,13 @@ compileExpression _ (BoolLiteral value) = Right [PushBool value]
 compileExpression symbols (Variable name) = do
     index <- resolveVariable symbols name
     pure [Load index]
+compileExpression symbols (Index array position) = do
+    arrayCode <- compileExpression symbols array
+    positionCode <- compileExpression symbols position
+    pure (arrayCode ++ positionCode ++ [IndexArray])
+compileExpression symbols (Length array) = do
+    compiled <- compileExpression symbols array
+    pure (compiled ++ [ArrayLen])
 compileExpression symbols (Unary operator value) = do
     compiled <- compileExpression symbols value
     pure (compiled ++ [ApplyUnary operator])
@@ -326,12 +397,47 @@ execute symbols code = runST $ do
                         case stack of
                             value:remaining -> run (pc + 1) remaining environment (value : output)
                             [] -> pure (Left "Runtime error: stack underflow during print")
+                    BuildArray count ->
+                        let (elements, remaining) = splitAt count stack
+                        in if length elements < count
+                            then pure (Left "Runtime error: stack underflow during array construction")
+                            else case buildArray (reverse elements) of
+                                Left err -> pure (Left err)
+                                Right array -> run (pc + 1) (array : remaining) environment output
+                    IndexArray ->
+                        case stack of
+                            position:array:remaining ->
+                                case arrayIndex array position of
+                                    Left err -> pure (Left err)
+                                    Right result -> run (pc + 1) (result : remaining) environment output
+                            _ -> pure (Left "Runtime error: stack underflow during array access")
+                    ArrayLen ->
+                        case stack of
+                            array:remaining ->
+                                case arrayLength array of
+                                    Left err -> pure (Left err)
+                                    Right result -> run (pc + 1) (result : remaining) environment output
+                            [] -> pure (Left "Runtime error: stack underflow during len")
+                    StoreIndex index ->
+                        case stack of
+                            value:position:remaining -> do
+                                existing <- loadVariable environment index
+                                case existing of
+                                    Nothing -> pure (Left ("Runtime error: assignment to undefined variable '" ++ names ! index ++ "'"))
+                                    Just array ->
+                                        case arrayUpdate array position value of
+                                            Left err -> pure (Left err)
+                                            Right updated -> do
+                                                storeVariable environment index updated
+                                                run (pc + 1) remaining environment output
+                            _ -> pure (Left "Runtime error: stack underflow during array assignment")
                     Jump offset -> run (pc + 1 + offset) stack environment output
                     JumpIfFalse offset ->
                         case stack of
                             VBool False:remaining -> run (pc + 1 + offset) remaining environment output
                             VBool True:remaining -> run (pc + 1) remaining environment output
                             VInt _: _ -> pure (Left "Runtime error: expected a Boolean condition")
+                            VArray _: _ -> pure (Left "Runtime error: expected a Boolean condition")
                             [] -> pure (Left "Runtime error: stack underflow during conditional jump")
 
 applyUnary :: UnaryOp -> Value -> Either String Value
