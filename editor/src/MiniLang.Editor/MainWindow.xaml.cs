@@ -18,17 +18,48 @@ namespace MiniLang.Editor
             InitializeComponent();
             CodeEditor.TextArea.Caret.PositionChanged += CodeEditorCaretPositionChanged;
 
+            ApplyHighlighting(null);
+        }
+
+        private static readonly Dictionary<string, string> GrammarByExtension =
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                [".c"] = "c.tmLanguage.json",
+                [".h"] = "c.tmLanguage.json",
+            };
+
+        private MiniLangColorizer? colorizer;
+        private string? loadedGrammar;
+
+        // Select the grammar from the file extension; unknown or missing extensions use MiniLang.
+        private void ApplyHighlighting(string? path)
+        {
+            string extension = path is null ? "" : Path.GetExtension(path);
+            string grammarFile = GrammarByExtension.GetValueOrDefault(extension, "mini.tmLanguage.json");
+            if (grammarFile == loadedGrammar)
+            {
+                return;
+            }
+
             try
             {
-                string path = Path.Combine(AppContext.BaseDirectory, "mini.tmLanguage.json");
-                CodeEditor.TextArea.TextView.LineTransformers.Add(
-                    new MiniLangColorizer(MiniLangGrammar.Load(path)));
+                MiniLangColorizer next = new(MiniLangGrammar.Load(
+                    Path.Combine(AppContext.BaseDirectory, grammarFile)));
+                if (colorizer is not null)
+                {
+                    CodeEditor.TextArea.TextView.LineTransformers.Remove(colorizer);
+                }
+
+                CodeEditor.TextArea.TextView.LineTransformers.Add(next);
+                colorizer = next;
+                loadedGrammar = grammarFile;
+                CodeEditor.TextArea.TextView.Redraw();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                 or JsonException or ArgumentException or FormatException
                 or InvalidOperationException or KeyNotFoundException)
             {
-                MessageBox.Show($"Could not load MiniLang highlighting: {ex.Message}",
+                MessageBox.Show($"Could not load highlighting: {ex.Message}",
                     "MiniLang.Editor", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -56,6 +87,7 @@ namespace MiniLang.Editor
             {
                 CodeEditor.Text = File.ReadAllText(path);
                 currentFile = path;
+                ApplyHighlighting(path);
 
                 FileTab.Text = Path.GetFileName(path);
                 Title = $"{FileTab.Text} - MiniLang.Editor";
@@ -178,6 +210,7 @@ namespace MiniLang.Editor
                     CodeEditor.Text
                 );
 
+                ApplyHighlighting(currentFile);
                 FileTab.Text = Path.GetFileName(currentFile);
 
                 Title = $"{FileTab.Text} - MiniLang.Editor";

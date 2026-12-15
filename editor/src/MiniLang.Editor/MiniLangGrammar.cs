@@ -14,12 +14,34 @@ internal sealed class MiniLangGrammar
     {
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
         List<Rule> rules = [];
-        foreach (JsonElement pattern in document.RootElement.GetProperty("patterns").EnumerateArray())
+        AddRules(document.RootElement, document.RootElement.GetProperty("patterns"), rules, 0);
+        return new MiniLangGrammar(rules);
+    }
+
+    private static void AddRules(JsonElement root, JsonElement patterns, List<Rule> rules, int depth)
+    {
+        if (depth > 8)
+            throw new FormatException("Grammar includes are nested too deeply.");
+
+        foreach (JsonElement pattern in patterns.EnumerateArray())
         {
             foreach (JsonProperty property in pattern.EnumerateObject())
             {
-                if (property.Name is not ("match" or "name" or "captures"))
+                if (property.Name is not ("match" or "name" or "captures" or "include"))
                     throw new FormatException($"Unsupported grammar property: {property.Name}");
+            }
+
+            // Only "#name" references into the repository are supported.
+            if (pattern.TryGetProperty("include", out JsonElement include))
+            {
+                string reference = include.GetString() ?? "";
+                if (!reference.StartsWith('#')
+                    || !root.TryGetProperty("repository", out JsonElement repository)
+                    || !repository.TryGetProperty(reference[1..], out JsonElement target)
+                    || !target.TryGetProperty("patterns", out JsonElement included))
+                    throw new FormatException($"Unsupported include: {reference}");
+                AddRules(root, included, rules, depth + 1);
+                continue;
             }
 
             if (!pattern.TryGetProperty("match", out JsonElement match))
@@ -45,8 +67,6 @@ internal sealed class MiniLangGrammar
             rules.Add(new Rule(new Regex(expression, RegexOptions.CultureInvariant,
                 TimeSpan.FromSeconds(1)), scope, captures));
         }
-
-        return new MiniLangGrammar(rules);
     }
 
     public IEnumerable<Token> Tokenize(string line)

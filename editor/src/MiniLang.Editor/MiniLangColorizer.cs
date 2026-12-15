@@ -13,6 +13,8 @@ internal sealed class MiniLangColorizer(MiniLangGrammar grammar) : DocumentColor
         {
             Brush? color = token.Scope switch
             {
+                "keyword.c" => Brushes.CornflowerBlue,
+                "control.c" => Brushes.MediumPurple,
                 var scope when scope.StartsWith("keyword.declaration.") => Brushes.CornflowerBlue,
                 var scope when scope.StartsWith("keyword.control.") => Brushes.MediumPurple,
                 var scope when scope.StartsWith("constant.language.") => Brushes.CornflowerBlue,

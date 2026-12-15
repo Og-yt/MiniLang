@@ -25,6 +25,10 @@ Check("let 変数 = 1; print(変数);", [
     ("変数", "variable.other.mini"),
     (")", "punctuation.section.parens.mini")
 ]);
+MiniLangGrammar cGrammar = MiniLangGrammar.Load(Path.Combine(AppContext.BaseDirectory, "c.tmLanguage.json"));
+var cTokens = cGrammar.Tokenize("int x; return x;").Select(t => t.Scope).ToArray();
+if (!cTokens.SequenceEqual(["keyword.c", "control.c"]))
+    throw new InvalidOperationException("Unexpected C tokens.");
 Console.WriteLine("MiniLang grammar checks passed.");
 
 void Check(string text, (string Text, string Scope)[] expected)
