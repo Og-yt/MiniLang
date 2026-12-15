@@ -262,11 +262,8 @@ namespace MiniLang.Editor
                     case "Haskell":
                         // Apply Haskell highlighting
                         break;
-                    case "C":
-                        // Apply C highlighting
-                        break;
-                    case "C++":
-                        // Apply C++ highlighting
+                    case "C" or "C++":
+                        // Apply C and C++ highlighting
                         break;
                     case "ARM64":
                         // Apply ARM64 highlighting
