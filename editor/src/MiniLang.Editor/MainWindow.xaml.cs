@@ -21,21 +21,53 @@ namespace MiniLang.Editor
             ApplyHighlighting(null);
         }
 
-        private static readonly Dictionary<string, string> GrammarByExtension =
-            new(StringComparer.OrdinalIgnoreCase)
-            {
-                [".c"] = "c.tmLanguage.json",
-                [".h"] = "c.tmLanguage.json",
-            };
+        private static readonly Dictionary<string, string> LanguageByExtension = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".c"] = "C",
+            [".h"] = "C",
+            [".cpp"] = "C++",
+            [".hpp"] = "C++",
+            [".mini"] = "MiniLang",
+            [".hs"] = "Haskell",
+            [".lhs"] = "Haskell"
+        };
+
+        private static readonly Dictionary<string, string> GrammarByLanguage = new(StringComparer.Ordinal)
+        {
+            ["MiniLang"] = "mini.tmLanguage.json",
+            ["Haskell"] = "haskell.tmLanguage.json",
+            ["C"] = "c.tmLanguage.json",
+            ["C++"] = "c.tmLanguage.json",
+            ["ARM64"] = "arm64.tmLanguage.json",
+            ["x86-64"] = "x86-64.tmLanguage.json"
+        };
 
         private MiniLangColorizer? colorizer;
         private string? loadedGrammar;
 
-        // Select the grammar from the file extension; unknown or missing extensions use MiniLang.
+        // Select the language from the file extension; unknown or missing extensions use MiniLang.
         private void ApplyHighlighting(string? path)
         {
             string extension = path is null ? "" : Path.GetExtension(path);
-            string grammarFile = GrammarByExtension.GetValueOrDefault(extension, "mini.tmLanguage.json");
+            string language = LanguageByExtension.GetValueOrDefault(extension, "MiniLang");
+            ComboBoxItem? languageItem = LanguageSelector.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(item.Content?.ToString(), language, StringComparison.Ordinal));
+            if (languageItem is not null)
+            {
+                LanguageSelector.SelectedItem = languageItem;
+            }
+
+            ApplyHighlightingForLanguage(language);
+        }
+
+        private void ApplyHighlightingForLanguage(string language)
+        {
+            if (!GrammarByLanguage.TryGetValue(language, out string? grammarFile))
+            {
+                return;
+            }
+
             if (grammarFile == loadedGrammar)
             {
                 return;
@@ -43,8 +75,7 @@ namespace MiniLang.Editor
 
             try
             {
-                MiniLangColorizer next = new(MiniLangGrammar.Load(
-                    Path.Combine(AppContext.BaseDirectory, grammarFile)));
+                MiniLangColorizer next = new(MiniLangGrammar.Load(Path.Combine(AppContext.BaseDirectory, grammarFile)));
                 if (colorizer is not null)
                 {
                     CodeEditor.TextArea.TextView.LineTransformers.Remove(colorizer);
@@ -210,7 +241,6 @@ namespace MiniLang.Editor
                     CodeEditor.Text
                 );
 
-                ApplyHighlighting(currentFile);
                 FileTab.Text = Path.GetFileName(currentFile);
 
                 Title = $"{FileTab.Text} - MiniLang.Editor";
@@ -250,28 +280,11 @@ namespace MiniLang.Editor
             object sender, SelectionChangedEventArgs e
         )
         {
-            // Apply syntax highlighting based on selected language
-            if (LanguageSelector.SelectedItem is ComboBoxItem selectedItem)
+            if (LanguageSelector.SelectedItem is ComboBoxItem selectedItem
+                && selectedItem.Content?.ToString() is string language
+                && CodeEditor is not null)
             {
-                string language = selectedItem.Content.ToString();
-                switch (language)
-                {
-                    case "MiniLang":
-                        // Apply MiniLang highlighting
-                        break;
-                    case "Haskell":
-                        // Apply Haskell highlighting
-                        break;
-                    case "C" or "C++":
-                        // Apply C and C++ highlighting
-                        break;
-                    case "ARM64":
-                        // Apply ARM64 highlighting
-                        break;
-                    case "x86-64":
-                        // Apply x86-64 highlighting
-                        break;
-                }
+                ApplyHighlightingForLanguage(language);
             }
         }
 

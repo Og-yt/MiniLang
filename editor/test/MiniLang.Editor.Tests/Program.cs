@@ -29,6 +29,9 @@ MiniLangGrammar cGrammar = MiniLangGrammar.Load(Path.Combine(AppContext.BaseDire
 var cTokens = cGrammar.Tokenize("int x; return x;").Select(t => t.Scope).ToArray();
 if (!cTokens.SequenceEqual(["keyword.c", "control.c"]))
     throw new InvalidOperationException("Unexpected C tokens.");
+CheckGrammar("haskell.tmLanguage.json", "let x = 1", "keyword.control.haskell");
+CheckGrammar("arm64.tmLanguage.json", "mov x0, #42 // comment", "keyword.control.instruction.arm64");
+CheckGrammar("x86-64.tmLanguage.json", "mov rax, 42 ; comment", "keyword.control.instruction.x86-64");
 Console.WriteLine("MiniLang grammar checks passed.");
 
 void Check(string text, (string Text, string Scope)[] expected)
@@ -38,4 +41,11 @@ void Check(string text, (string Text, string Scope)[] expected)
         .ToArray();
     if (!actual.SequenceEqual(expected))
         throw new InvalidOperationException($"Unexpected tokens for: {text}");
+}
+
+void CheckGrammar(string fileName, string text, string expectedScope)
+{
+    MiniLangGrammar selectedGrammar = MiniLangGrammar.Load(Path.Combine(AppContext.BaseDirectory, fileName));
+    if (!selectedGrammar.Tokenize(text).Any(token => token.Scope == expectedScope))
+        throw new InvalidOperationException($"Expected {expectedScope} from {fileName}.");
 }

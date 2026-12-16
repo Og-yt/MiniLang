@@ -13,5 +13,14 @@
     <Content Include="..\..\..\highlight\syntaxes\C\c.tmLanguage.json"
              Link="c.tmLanguage.json"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\MiniLang.Editor\Grammars\haskell.tmLanguage.json"
+             Link="haskell.tmLanguage.json"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\MiniLang.Editor\Grammars\arm64.tmLanguage.json"
+             Link="arm64.tmLanguage.json"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\MiniLang.Editor\Grammars\x86-64.tmLanguage.json"
+             Link="x86-64.tmLanguage.json"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

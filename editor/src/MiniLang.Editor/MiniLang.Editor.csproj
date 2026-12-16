@@ -19,6 +19,15 @@
     <Content Include="..\..\..\highlight\syntaxes\C\c.tmLanguage.json"
              Link="c.tmLanguage.json"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Grammars\haskell.tmLanguage.json"
+             Link="haskell.tmLanguage.json"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Grammars\arm64.tmLanguage.json"
+             Link="arm64.tmLanguage.json"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Grammars\x86-64.tmLanguage.json"
+             Link="x86-64.tmLanguage.json"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
