@@ -131,7 +131,7 @@ arrayDeclaration :: ReadP Stmt
 arrayDeclaration = do
     _ <- keyword "Array"
     _ <- symbol "<"
-    _ <- keyword "int"
+    _ <- (keyword "int" <++ keyword "double" <++ keyword "string")
     _ <- symbol ">"
     name <- identifier
     _ <- symbol "="
