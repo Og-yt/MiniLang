@@ -62,18 +62,71 @@ import Text.ParserCombinators.ReadP
 
 runSource :: String -> Either String [Value]
 runSource source = do
-    statements <- parseProgram source
+    (imports, statements) <- parseProgram source
+    mapM_ validateImport imports
+    if "Array" `notElem` imports && any statementUsesArray statements
+        then Left "Compile error: Array requires import \"Array\""
+        else pure ()
     let symbols = makeSymbolTable statements
     code <- compileProgram symbols statements
     execute symbols code
 
-parseProgram :: String -> Either String Program
+parseProgram :: String -> Either String ([String], Program)
 parseProgram source =
-    case [program | (program, "") <- readP_to_S (skipSpaces *> many statement <* eof) source] of
-        [] -> case whileSyntaxError keyword symbol declaration identifier expression statement block source of
+    case [program | (program, "") <- readP_to_S programParser source] of
+        [] -> case whileSyntaxError keyword symbol declaration identifier expression statement block diagnosticSource of
             Just err -> Left err
             Nothing -> Left "Syntax error: could not parse the program"
         programs -> Right (last programs)
+    where
+        programParser = do
+            skipSpaces
+            imports <- many importDeclaration
+            statements <- many statement
+            eof
+            pure (imports, statements)
+        diagnosticSource =
+            case readP_to_S (skipSpaces *> many importDeclaration) source of
+                [] -> source
+                results -> snd (last results)
+
+importDeclaration :: ReadP String
+importDeclaration = do
+    _ <- keyword "import"
+    _ <- string "\""
+    name <- munch1 (\c -> c /= '"' && c /= '\n' && c /= '\r')
+    _ <- string "\""
+    skipSpaces
+    _ <- (symbol ";" >> pure ()) <++ pure ()
+    pure name
+
+validateImport :: String -> Either String ()
+validateImport "Array" = Right ()
+validateImport name = Left ("Compile error: unknown module '" ++ name ++ "'")
+
+statementUsesArray :: Stmt -> Bool
+statementUsesArray (Declare _ value) = expressionUsesArray value
+statementUsesArray (Assign _ value) = expressionUsesArray value
+statementUsesArray (Print value) = expressionUsesArray value
+statementUsesArray (ArrayDeclare _ _) = True
+statementUsesArray (ArrayAssign _ _ _) = True
+statementUsesArray (If condition yes no) =
+    expressionUsesArray condition || any statementUsesArray (yes ++ no)
+statementUsesArray (While condition body) =
+    expressionUsesArray condition || any statementUsesArray body
+statementUsesArray (For initial condition update body) =
+    statementUsesArray initial || expressionUsesArray condition
+        || statementUsesArray update || any statementUsesArray body
+
+expressionUsesArray :: Expr -> Bool
+expressionUsesArray (IntLiteral _) = False
+expressionUsesArray (BoolLiteral _) = False
+expressionUsesArray (Variable _) = False
+expressionUsesArray (Index _ _) = True
+expressionUsesArray (Length _) = True
+expressionUsesArray (Unary _ value) = expressionUsesArray value
+expressionUsesArray (Binary _ left right) =
+    expressionUsesArray left || expressionUsesArray right
 
 symbol :: String -> ReadP String
 symbol text = string text <* skipSpaces

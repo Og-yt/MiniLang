@@ -111,26 +111,68 @@ main = do
     expect "division by zero"
         "print(1 / 0);"
         (Left "Runtime error: division by zero")
+    expect "import Array without semicolon"
+        "import \"Array\"\nArray<int> arr = [5,3,1,2,4]; print(arr[1]);"
+        (Right [VInt 3])
+    expect "repeated Array import"
+        "import \"Array\"; import \"Array\"; Array<int> arr = []; print(len(arr));"
+        (Right [VInt 0])
+    expect "unknown import"
+        "import \"Missing\"; print(1);"
+        (Left "Compile error: unknown module 'Missing'")
+    expect "array declaration without import"
+        "Array<int> a = [1];"
+        (Left "Compile error: Array requires import \"Array\"")
+    expect "array use nested in a branch without import"
+        "if (false) { print(len(1)); }"
+        (Left "Compile error: Array requires import \"Array\"")
+    expect "array index without import"
+        "let a = 1; print(a[0]);"
+        (Left "Compile error: Array requires import \"Array\"")
+    expect "array assignment without import"
+        "let a = 1; a[0] = 2;"
+        (Left "Compile error: Array requires import \"Array\"")
+    expect "import after statement"
+        "print(1); import \"Array\";"
+        (Left "Syntax error: could not parse the program")
+    expect "invalid import"
+        "import \"Array; print(1);"
+        (Left "Syntax error: could not parse the program")
+    expect "malformed while after import"
+        "import \"Array\"; while (true { print(1); }"
+        (Left "Syntax error: invalid while statement")
     expect "array declaration, index and len"
-        "Array<int> arr = [5,3,1,2,4]; print(arr[0]); print(arr[4]); print(len(arr));"
+        "import \"Array\"; Array<int> arr = [5,3,1,2,4]; print(arr[0]); print(arr[4]); print(len(arr));"
         (Right [VInt 5, VInt 4, VInt 5])
+    expect "array index and for traversal"
+        "import \"Array\"; Array<int> arr = [5,3,1,2,4]; print(arr[1]); for (int i = 0; i < len(arr); i = i + 1) { print(arr[i]); }"
+        (Right [VInt 3, VInt 5, VInt 3, VInt 1, VInt 2, VInt 4])
+    expect "array traversal in while loop"
+        "import \"Array\"; Array<int> arr = [5,3,1,2,4]; int i = 0; while (i < len(arr)) { print(arr[i]); i = i + 1; }"
+        (Right [VInt 5, VInt 3, VInt 1, VInt 2, VInt 4])
     expect "array print"
-        "Array<int> arr = [5, 3, 1]; print(arr);"
+        "import \"Array\"; Array<int> arr = [5, 3, 1]; print(arr);"
         (Right [VArray [5, 3, 1]])
     expect "array element assignment"
-        "Array<int> arr = [1, 2, 3]; arr[1] = arr[0] + 10; print(arr);"
+        "import \"Array\"; Array<int> arr = [1, 2, 3]; arr[1] = arr[0] + 10; print(arr);"
         (Right [VArray [1, 11, 3]])
     expect "array sum in loop"
-        "Array<int> a = [5,3,1,2,4]; int s = 0; for (int i = 0; i < len(a); i = i + 1) { s = s + a[i]; } print(s);"
+        "import \"Array\"; Array<int> a = [5,3,1,2,4]; int s = 0; for (int i = 0; i < len(a); i = i + 1) { s = s + a[i]; } print(s);"
         (Right [VInt 15])
     expect "empty array"
-        "Array<int> a = []; print(len(a));"
+        "import \"Array\"; Array<int> a = []; print(len(a));"
         (Right [VInt 0])
     expect "array index out of range"
-        "Array<int> a = [1]; print(a[1]);"
+        "import \"Array\"; Array<int> a = [1]; print(a[1]);"
         (Left "Runtime error: array index 1 is out of range (length 1)")
+    expect "negative array index"
+        "import \"Array\"; Array<int> a = [1]; print(a[-1]);"
+        (Left "Runtime error: array index -1 is out of range (length 1)")
+    expect "non-integer array index"
+        "import \"Array\"; Array<int> a = [1]; print(a[true]);"
+        (Left "Runtime error: array index must be an integer")
     expect "array elements must be integers"
-        "Array<int> a = [1, true];"
+        "import \"Array\"; Array<int> a = [1, true];"
         (Left "Runtime error: Array<int> elements must be integers")
 
 expect :: String -> String -> Either String [Value] -> IO ()
