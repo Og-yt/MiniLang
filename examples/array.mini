@@ -1,0 +1,4 @@
+import "Array"
+
+Array<int> arr = [53, 42, 31, 270, 17];
+print(arr[2]);
