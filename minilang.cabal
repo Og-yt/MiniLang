@@ -4,26 +4,34 @@ version:            0.1.0.0
 build-type:         Simple
 
 library
-  exposed-modules:     Language.Minilang
-  other-modules:       Language.Control.For
-                     , Language.Control.While
-                     , Language.Minilang.Environment
-                     , Language.Minilang.Error
-                     , Language.Minilang.Types
-                     , Language.Stdlib.Array
-  hs-source-dirs:      src
-  build-depends:       base >=4.12 && <5, array, containers
-  default-language:    Haskell2010
+    exposed-modules:     Language.Minilang
+    other-modules:       Language.Control.For
+                       , Language.Control.While
+                       , Language.Minilang.Environment
+                       , Language.Minilang.Error
+                       , Language.Minilang.Import
+                       , Language.Minilang.Types
+                       , Language.Stdlib.Array
+                       , Language.Stdlib.String
+
+    if arch(arm64)
+        asm-sources: cbits/strlen.asm
+    else
+        buildable: False
+
+    hs-source-dirs:      src
+    build-depends:       base >=4.12 && <5, array, containers
+    default-language:    Haskell2010
 
 executable minilang
-  main-is:             Main.hs
-  hs-source-dirs:      app
-  build-depends:       base >=4.12 && <5, minilang
-  default-language:    Haskell2010
+    main-is:             Main.hs
+    hs-source-dirs:      app
+    build-depends:       base >=4.12 && <5, minilang
+    default-language:    Haskell2010
 
 test-suite minilang-test
-  type:                exitcode-stdio-1.0
-  main-is:             Spec.hs
-  hs-source-dirs:      test
-  build-depends:       base >=4.12 && <5, minilang
-  default-language:    Haskell2010
+    type:                exitcode-stdio-1.0
+    main-is:             Spec.hs
+    hs-source-dirs:      test
+    build-depends:       base >=4.12 && <5, minilang
+    default-language:    Haskell2010

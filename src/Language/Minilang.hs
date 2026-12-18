@@ -12,6 +12,7 @@ import Language.Control.For (compileFor, forStatement)
 import Language.Minilang.Environment
     ( Environment, loadVariable, newEnvironment, storeVariable )
 import Language.Minilang.Error (whileSyntaxError)
+import Language.Minilang.Import (validateImport, statementUsesArray, statementUsesString)
 import Language.Stdlib.Array (arrayIndex, arrayLength, arrayUpdate, buildArray)
 import Language.Minilang.Types
     ( Stack
@@ -67,6 +68,10 @@ runSource source = do
     if "Array" `notElem` imports && any statementUsesArray statements
         then Left "Compile error: Array requires import \"Array\""
         else pure ()
+
+    if "String" `notElem` imports && any statementUsesString statements
+        then Left "Compile error: String requires import \"String\""
+        else pure ()
     let symbols = makeSymbolTable statements
     code <- compileProgram symbols statements
     execute symbols code
@@ -99,34 +104,6 @@ importDeclaration = do
     skipSpaces
     _ <- (symbol ";" >> pure ()) <++ pure ()
     pure name
-
-validateImport :: String -> Either String ()
-validateImport "Array" = Right ()
-validateImport name = Left ("Compile error: unknown module '" ++ name ++ "'")
-
-statementUsesArray :: Stmt -> Bool
-statementUsesArray (Declare _ value) = expressionUsesArray value
-statementUsesArray (Assign _ value) = expressionUsesArray value
-statementUsesArray (Print value) = expressionUsesArray value
-statementUsesArray (ArrayDeclare _ _) = True
-statementUsesArray (ArrayAssign _ _ _) = True
-statementUsesArray (If condition yes no) =
-    expressionUsesArray condition || any statementUsesArray (yes ++ no)
-statementUsesArray (While condition body) =
-    expressionUsesArray condition || any statementUsesArray body
-statementUsesArray (For initial condition update body) =
-    statementUsesArray initial || expressionUsesArray condition
-        || statementUsesArray update || any statementUsesArray body
-
-expressionUsesArray :: Expr -> Bool
-expressionUsesArray (IntLiteral _) = False
-expressionUsesArray (BoolLiteral _) = False
-expressionUsesArray (Variable _) = False
-expressionUsesArray (Index _ _) = True
-expressionUsesArray (Length _) = True
-expressionUsesArray (Unary _ value) = expressionUsesArray value
-expressionUsesArray (Binary _ left right) =
-    expressionUsesArray left || expressionUsesArray right
 
 symbol :: String -> ReadP String
 symbol text = string text <* skipSpaces

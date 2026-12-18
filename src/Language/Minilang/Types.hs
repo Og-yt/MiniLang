@@ -18,6 +18,7 @@ data Value
     = VInt Integer
     | VBool Bool
     | VArray [Integer]
+    | VString String
     deriving (Eq, Show)
 
 data Expr

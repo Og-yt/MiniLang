@@ -11,6 +11,7 @@ buildArray :: [Value] -> Either String Value
 buildArray values = VArray <$> mapM element values
     where
         element (VInt number) = Right number
+        -- element (VString string) = Right string
         element _ = Left "Runtime error: Array<int> elements must be integers"
 
 arrayIndex :: Value -> Value -> Either String Value
