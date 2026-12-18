@@ -14,11 +14,15 @@ module Language.Stdlib.String
     , stringCompare     -- strcmp
     ) where
 
+module Language.Stdlib.String (stringLength) where
+
+import Language.Stdlib.String.Strlen (strlen)
+
 foreign import ccall unsafe "__strlen"
     c_strlen :: CString -> IO CSize
 
 stringLength :: String -> IO Integer
-stringLength text = withCString text (fmap toInteger . c_strlen)
+stringLength text = strlen text
 
 import Data.List (isPrefixOf, isInfixOf, isSuffixOf, findIndex)
 
