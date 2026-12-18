@@ -13,11 +13,7 @@ library
                        , Language.Minilang.Types
                        , Language.Stdlib.Array
                        , Language.Stdlib.String
-
-    if arch(arm64)
-        asm-sources: cbits/strlen.asm
-    else
-        buildable: False
+                       , Language.Stdlib.String.Strlen
 
     hs-source-dirs:      src
     build-depends:       base >=4.12 && <5, array, containers
@@ -33,5 +29,5 @@ test-suite minilang-test
     type:                exitcode-stdio-1.0
     main-is:             Spec.hs
     hs-source-dirs:      test
-    build-depends:       base >=4.12 && <5, minilang
+    build-depends:       base >=4.12 && <5, minilang, array, containers
     default-language:    Haskell2010
