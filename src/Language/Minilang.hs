@@ -15,7 +15,6 @@ import Language.Minilang.Error (whileSyntaxError)
 import Language.Minilang.Import (validateImport, statementUsesArray, statementUsesString)
 import Language.Stdlib.Array (arrayIndex, arrayLength, arrayUpdate, buildArray)
 import Language.Stdlib.String.Strcmp (strcmpUtf8)
-import Language.Stdlib.String.Strcat (strcat)
 import Language.Stdlib.String.Strlen (strlenUtf8)
 import Language.Minilang.Types
     ( Stack
@@ -541,6 +540,14 @@ execute symbols code = runST $ do
                                         in run (pc + 1) (VInt result : remaining) environment output
                                     _ -> pure (Left "Runtime error: strcmp expects two strings")
                             _ -> pure (Left "Runtime error: stack underflow during strcmp")
+                    StrCat ->
+                        case stack of
+                            right:left:remaining ->
+                                case (left, right) of
+                                    (VString leftText, VString rightText) ->
+                                        run (pc + 1) (VString (leftText ++ rightText) : remaining) environment output
+                                    _ -> pure (Left "Runtime error: strcat expects two strings")
+                            _ -> pure (Left "Runtime error: stack underflow during strcat")
                     StoreIndex index ->
                         case stack of
                             value:position:remaining -> do

@@ -144,6 +144,18 @@ main = do
     expect "strcmp argument types"
         "import \"String\"; print(strcmp(\"a\", 1));"
         (Left "Runtime error: strcmp expects two strings")
+    expect "strcat returns concatenated strings"
+        "import \"String\"; let a = \"Hello \"; let b = \"World\"; print(7); print(strcat(a, b)); print(strcat(strcat(\"\", \"x\"), \"y\"));"
+        (Right [VInt 7, VString "Hello World", VString "xy"])
+    expect "strcat preserves embedded NUL"
+        "import \"String\"; print(strcat(\"a\\0b\", \"c\"));"
+        (Right [VString "a\0bc"])
+    expect "strcat with non-string left argument"
+        "import \"String\"; print(strcat(1, \"x\"));"
+        (Left "Runtime error: strcat expects two strings")
+    expect "strcat with non-string right argument"
+        "import \"String\"; print(strcat(\"x\", true));"
+        (Left "Runtime error: strcat expects two strings")
     expect "string concatenation"
         "import \"String\"; print(\"Hello \" \"World\");"
         (Right [VString "Hello World"])
