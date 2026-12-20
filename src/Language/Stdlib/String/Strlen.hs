@@ -1,17 +1,20 @@
 {-# LANGUAGE BangPatterns #-}
 
-module Language.Stdlib.String.Strlen (strlen) where
+module Language.Stdlib.String.Strlen (strlen, strlenUtf8) where
 
-import Foreign.C.String (withCString)
-import Foreign.Ptr (plusPtr)
-import Foreign.Storable (peek)
+import Data.Char (ord)
+import Data.List (foldl')
 
--- Count encoded bytes up to the first NUL, as in C's strlen.
 strlen :: String -> IO Integer
-strlen text = withCString text (go 0)
+strlen = pure . strlenUtf8
+
+-- Count UTF-8 bytes up to the first NUL, as in C's strlen.
+strlenUtf8 :: String -> Integer
+strlenUtf8 = foldl' countBytes 0 . takeWhile (/= '\0')
     where
-        go !count ptr = do
-            byte <- peek ptr
-            if byte == 0
-                then pure count
-                else go (count + 1) (ptr `plusPtr` 1)
+        countBytes !count char
+            | code <= 0x7f = count + 1
+            | code <= 0x7ff = count + 2
+            | code <= 0xffff = count + 3
+            | otherwise = count + 4
+            where code = ord char

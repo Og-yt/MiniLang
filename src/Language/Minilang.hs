@@ -14,6 +14,7 @@ import Language.Minilang.Environment
 import Language.Minilang.Error (whileSyntaxError)
 import Language.Minilang.Import (validateImport, statementUsesArray, statementUsesString)
 import Language.Stdlib.Array (arrayIndex, arrayLength, arrayUpdate, buildArray)
+import Language.Stdlib.String.Strlen (strlenUtf8)
 import Language.Minilang.Types
     ( Stack
     , Code
@@ -25,6 +26,7 @@ import Language.Minilang.Types
         , Halt
         , PushInt
         , PushBool
+        , PushString
         , Load
         , DeclareVar
         , Store
@@ -35,6 +37,7 @@ import Language.Minilang.Types
         , IndexArray
         , StoreIndex
         , ArrayLen
+        , StrLen
         , Jump
         )
     , Stmt(..)
@@ -154,6 +157,7 @@ declaration =
         _ <- symbol ";"
         pure (Declare name value))
     <++ intDeclaration
+    <++ stringDeclaration
     <++ arrayDeclaration
 
 -- Array<int> arr = [5, 3, 1, 2, 4];
@@ -182,6 +186,15 @@ arrayAssignment = do
 intDeclaration :: ReadP Stmt
 intDeclaration = do
     _ <- keyword "int"
+    name <- identifier
+    _ <- symbol "="
+    value <- expression
+    _ <- symbol ";"
+    pure (Declare name value)
+
+stringDeclaration :: ReadP Stmt
+stringDeclaration = do
+    _ <- keyword "string"
     name <- identifier
     _ <- symbol "="
     value <- expression
@@ -260,9 +273,30 @@ atom =
     (BoolLiteral True <$ keyword "true")
     <++ (BoolLiteral False <$ keyword "false")
     <++ (IntLiteral <$> integer)
+    <++ (StringLiteral <$> stringLiteral)
     <++ (Length <$> (keyword "len" *> between (symbol "(") (symbol ")") expression))
+    <++ (StringLength <$> (keyword "strlen" *> between (symbol "(") (symbol ")") expression))
     <++ indexOrVariable
     <++ between (symbol "(") (symbol ")") expression
+
+stringLiteral :: ReadP String
+stringLiteral = do
+    _ <- string "\""
+    contents <- many stringCharacter
+    _ <- string "\""
+    skipSpaces
+    pure contents
+    where
+        stringCharacter =
+            (string "\\" *> escapedCharacter)
+            <++ satisfy (\c -> c /= '"' && c /= '\\' && c /= '\n' && c /= '\r')
+        escapedCharacter =
+            ('"' <$ string "\"")
+            <++ ('\\' <$ string "\\")
+            <++ ('\n' <$ string "n")
+            <++ ('\r' <$ string "r")
+            <++ ('\t' <$ string "t")
+            <++ ('\0' <$ string "0")
 
 indexOrVariable :: ReadP Expr
 indexOrVariable = do
@@ -291,9 +325,11 @@ makeSymbolTable statements = Map.fromList (zip uniqueNames [0..])
 
         expressionNames (IntLiteral _) = []
         expressionNames (BoolLiteral _) = []
+        expressionNames (StringLiteral _) = []
         expressionNames (Variable name) = [name]
         expressionNames (Index array position) = expressionNames array ++ expressionNames position
         expressionNames (Length array) = expressionNames array
+        expressionNames (StringLength value) = expressionNames value
         expressionNames (Unary _ value) = expressionNames value
         expressionNames (Binary _ left right) = expressionNames left ++ expressionNames right
 
@@ -349,6 +385,7 @@ compileStatement symbols (For initial condition update body) =
 compileExpression :: SymbolTable -> Expr -> Either String Code
 compileExpression _ (IntLiteral value) = Right [PushInt value]
 compileExpression _ (BoolLiteral value) = Right [PushBool value]
+compileExpression _ (StringLiteral value) = Right [PushString value]
 compileExpression symbols (Variable name) = do
     index <- resolveVariable symbols name
     pure [Load index]
@@ -359,6 +396,9 @@ compileExpression symbols (Index array position) = do
 compileExpression symbols (Length array) = do
     compiled <- compileExpression symbols array
     pure (compiled ++ [ArrayLen])
+compileExpression symbols (StringLength value) = do
+    compiled <- compileExpression symbols value
+    pure (compiled ++ [StrLen])
 compileExpression symbols (Unary operator value) = do
     compiled <- compileExpression symbols value
     pure (compiled ++ [ApplyUnary operator])
@@ -384,6 +424,7 @@ execute symbols code = runST $ do
                     Halt -> pure (Right (reverse output))
                     PushInt value -> run (pc + 1) (VInt value : stack) environment output
                     PushBool value -> run (pc + 1) (VBool value : stack) environment output
+                    PushString value -> run (pc + 1) (VString value : stack) environment output
                     Load index -> do
                         existing <- loadVariable environment index
                         case existing of
@@ -448,6 +489,12 @@ execute symbols code = runST $ do
                                     Left err -> pure (Left err)
                                     Right result -> run (pc + 1) (result : remaining) environment output
                             [] -> pure (Left "Runtime error: stack underflow during len")
+                    StrLen ->
+                        case stack of
+                            VString text:remaining ->
+                                run (pc + 1) (VInt (strlenUtf8 text) : remaining) environment output
+                            _: _ -> pure (Left "Runtime error: strlen expects a string")
+                            [] -> pure (Left "Runtime error: stack underflow during strlen")
                     StoreIndex index ->
                         case stack of
                             value:position:remaining -> do
@@ -468,6 +515,7 @@ execute symbols code = runST $ do
                             VBool True:remaining -> run (pc + 1) remaining environment output
                             VInt _: _ -> pure (Left "Runtime error: expected a Boolean condition")
                             VArray _: _ -> pure (Left "Runtime error: expected a Boolean condition")
+                            VString _: _ -> pure (Left "Runtime error: expected a Boolean condition")
                             [] -> pure (Left "Runtime error: stack underflow during conditional jump")
 
 applyUnary :: UnaryOp -> Value -> Either String Value

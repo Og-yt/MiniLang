@@ -111,6 +111,33 @@ main = do
     expect "division by zero"
         "print(1 / 0);"
         (Left "Runtime error: division by zero")
+    expect "strlen with a string literal"
+        "import \"String\"; print(strlen(\"hello\")); print(strlen(\"\"));"
+        (Right [VInt 5, VInt 0])
+    expect "strlen with a variable and Unicode"
+        "import \"String\"; string text = \"a\x3042\x1f600\"; print(strlen(text)); text = \"ok\"; print(strlen(text) + 1);"
+        (Right [VInt 8, VInt 3])
+    expect "string escapes and embedded NUL"
+        "import \"String\"; let text = \"a\\\"b\\0ignored\"; print(text); print(strlen(text));"
+        (Right [VString "a\"b\0ignored", VInt 3])
+    expect "strlen requires String import"
+        "print(strlen(\"hello\"));"
+        (Left "Compile error: String requires import \"String\"")
+    expect "nested string use requires String import"
+        "import \"Array\"; Array<int> a = [strlen(\"x\")];"
+        (Left "Compile error: String requires import \"String\"")
+    expect "strlen argument type"
+        "import \"String\"; print(strlen(1));"
+        (Left "Runtime error: strlen expects a string")
+    expect "array access inside strlen requires Array import"
+        "import \"String\"; print(strlen(a[0]));"
+        (Left "Compile error: Array requires import \"Array\"")
+    expect "string condition is invalid"
+        "import \"String\"; if (\"x\") { print(1); }"
+        (Left "Runtime error: expected a Boolean condition")
+    expect "invalid string escape"
+        "import \"String\"; print(strlen(\"bad\\q\"));"
+        (Left "Syntax error: could not parse the program")
     expect "import Array without semicolon"
         "import \"Array\"\nArray<int> arr = [5,3,1,2,4]; print(arr[1]);"
         (Right [VInt 3])

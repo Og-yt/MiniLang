@@ -72,4 +72,16 @@ for (int i = 0; i < len(arr); i = i + 1) {
 
 The first `print` outputs `3`; the loop then prints all five elements. Array elements can also be updated with `arr[0] = 10;`. A non-integer or out-of-range index causes a runtime error.
 
+### Strings
+
+Import `String` to use string literals and `strlen`:
+
+```text
+import "String";
+string text = "hello";
+print(strlen(text));
+```
+
+`strlen` returns the number of UTF-8 bytes before the first NUL, not the number of characters. String literals support `\"`, `\\`, `\n`, `\r`, `\t`, and `\0` escapes. A non-string argument causes a runtime error. Like `int`, `string` is an alias for `let` and does not enforce a variable's type.
+
 Malformed `while` headers or missing body braces are reported as `Syntax error: invalid while statement`.

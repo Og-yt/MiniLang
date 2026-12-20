@@ -32,8 +32,9 @@ statementUsesArray (For initial condition update body) =
 statementUsesString (Declare _ value) = expressionUsesString value
 statementUsesString (Assign _ value) = expressionUsesString value
 statementUsesString (Print value) = expressionUsesString value
-statementUsesString (ArrayDeclare _ _) = False
-statementUsesString (ArrayAssign _ _ _) = False
+statementUsesString (ArrayDeclare _ values) = any expressionUsesString values
+statementUsesString (ArrayAssign _ position value) =
+    expressionUsesString position || expressionUsesString value
 statementUsesString (If condition yes no) =
     expressionUsesString condition || any statementUsesString (yes ++ no)
 statementUsesString (While condition body) =
@@ -46,18 +47,23 @@ expressionUsesArray :: Expr -> Bool
 expressionUsesString :: Expr -> Bool
 expressionUsesArray (IntLiteral _) = False
 expressionUsesArray (BoolLiteral _) = False
+expressionUsesArray (StringLiteral _) = False
 expressionUsesArray (Variable _) = False
 expressionUsesArray (Index _ _) = True
 expressionUsesArray (Length _) = True
+expressionUsesArray (StringLength value) = expressionUsesArray value
 expressionUsesArray (Unary _ value) = expressionUsesArray value
 expressionUsesArray (Binary _ left right) =
     expressionUsesArray left || expressionUsesArray right
 
 expressionUsesString (IntLiteral _) = False
 expressionUsesString (BoolLiteral _) = False
+expressionUsesString (StringLiteral _) = True
 expressionUsesString (Variable _) = False
-expressionUsesString (Index _ _) = False
-expressionUsesString (Length _) = False
+expressionUsesString (Index array position) =
+    expressionUsesString array || expressionUsesString position
+expressionUsesString (Length value) = expressionUsesString value
+expressionUsesString (StringLength _) = True
 expressionUsesString (Unary _ value) = expressionUsesString value
 expressionUsesString (Binary _ left right) =
     expressionUsesString left || expressionUsesString right

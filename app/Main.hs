@@ -21,3 +21,4 @@ printValue :: Value -> IO ()
 printValue (VInt value) = print value
 printValue (VBool value) = print value
 printValue (VArray items) = print items
+printValue (VString text) = putStrLn text

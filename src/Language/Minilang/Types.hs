@@ -24,9 +24,11 @@ data Value
 data Expr
     = IntLiteral Integer
     | BoolLiteral Bool
+    | StringLiteral String
     | Variable String
     | Index Expr Expr
     | Length Expr
+    | StringLength Expr
     | Unary UnaryOp Expr
     | Binary BinOp Expr Expr
     deriving (Eq, Show)
@@ -58,6 +60,7 @@ data Stmt
 data Instruction
     = PushInt Integer
     | PushBool Bool
+    | PushString String
     | Load VarIndex
     | DeclareVar VarIndex
     | Store VarIndex
@@ -68,6 +71,7 @@ data Instruction
     | IndexArray
     | StoreIndex VarIndex
     | ArrayLen
+    | StrLen
     | Jump Int
     | JumpIfFalse Int
     | Halt

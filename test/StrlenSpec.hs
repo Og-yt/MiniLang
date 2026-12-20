@@ -1,8 +1,7 @@
 module Main (main) where
 
 import Control.Monad (unless)
-import Foreign.C.String (withCStringLen)
-import Language.Stdlib.String.Strlen (strlen)
+import Language.Stdlib.String (stringLength)
 import System.Exit (exitFailure)
 
 main :: IO ()
@@ -10,12 +9,13 @@ main = do
     check "" 0
     check "hello" 5
     check "a\0b" 1
-    expected <- withCStringLen "\x3042" (pure . toInteger . snd)
-    check "\x3042" expected
+    check "\xa2" 2
+    check "\x3042" 3
+    check "\x1f600" 4
 
 check :: String -> Integer -> IO ()
 check text expected = do
-    actual <- strlen text
+    actual <- stringLength text
     unless (actual == expected) $ do
         putStrLn ("Expected " ++ show expected ++ ", got " ++ show actual)
         exitFailure
