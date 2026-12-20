@@ -74,14 +74,16 @@ The first `print` outputs `3`; the loop then prints all five elements. Array ele
 
 ### Strings
 
-Import `String` to use string literals and `strlen`:
+Import `String` to use string literals, `strlen`, and `strcmp`:
 
 ```text
 import "String";
 string text = "hello";
 print(strlen(text));
+print(strcmp(text, "world"));
+print(strcat(strcmp(text, "hello")));
 ```
 
-`strlen` returns the number of UTF-8 bytes before the first NUL, not the number of characters. String literals support `\"`, `\\`, `\n`, `\r`, `\t`, and `\0` escapes. A non-string argument causes a runtime error. Like `int`, `string` is an alias for `let` and does not enforce a variable's type.
+`strlen` returns the number of UTF-8 bytes before the first NUL, not the number of characters. `strcmp` compares the UTF-8 strings up to the first NUL and returns `-1`, `0`, or `1` for less-than, equal, or greater-than. Both functions require string arguments; incorrect argument types cause a runtime error. String literals support `\"`, `\\`, `\n`, `\r`, `\t`, and `\0` escapes. Like `int`, `string` is an alias for `let` and does not enforce a variable's type.
 
 Malformed `while` headers or missing body braces are reported as `Syntax error: invalid while statement`.

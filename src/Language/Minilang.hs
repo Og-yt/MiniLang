@@ -14,6 +14,8 @@ import Language.Minilang.Environment
 import Language.Minilang.Error (whileSyntaxError)
 import Language.Minilang.Import (validateImport, statementUsesArray, statementUsesString)
 import Language.Stdlib.Array (arrayIndex, arrayLength, arrayUpdate, buildArray)
+import Language.Stdlib.String.Strcmp (strcmpUtf8)
+import Language.Stdlib.String.Strcat (strcat)
 import Language.Stdlib.String.Strlen (strlenUtf8)
 import Language.Minilang.Types
     ( Stack
@@ -38,6 +40,8 @@ import Language.Minilang.Types
         , StoreIndex
         , ArrayLen
         , StrLen
+        , StrCmp
+        , StrCat
         , Jump
         )
     , Stmt(..)
@@ -276,8 +280,26 @@ atom =
     <++ (StringLiteral <$> stringLiteral)
     <++ (Length <$> (keyword "len" *> between (symbol "(") (symbol ")") expression))
     <++ (StringLength <$> (keyword "strlen" *> between (symbol "(") (symbol ")") expression))
+    <++ (uncurry StringCompare
+        <$> (keyword "strcmp" *> between (symbol "(") (symbol ")") stringCompareArguments))
+    <++ (uncurry StringConcat
+        <$> (keyword "strcat" *> between (symbol "(") (symbol ")") stringConcatArguments))
     <++ indexOrVariable
     <++ between (symbol "(") (symbol ")") expression
+
+stringCompareArguments :: ReadP (Expr, Expr)
+stringCompareArguments = do
+    left <- expression
+    _ <- symbol ","
+    right <- expression
+    pure (left, right)
+
+stringConcatArguments :: ReadP (Expr, Expr)
+stringConcatArguments = do
+    left <- expression
+    _ <- symbol ","
+    right <- expression
+    pure (left, right)
 
 stringLiteral :: ReadP String
 stringLiteral = do
@@ -330,6 +352,10 @@ makeSymbolTable statements = Map.fromList (zip uniqueNames [0..])
         expressionNames (Index array position) = expressionNames array ++ expressionNames position
         expressionNames (Length array) = expressionNames array
         expressionNames (StringLength value) = expressionNames value
+        expressionNames (StringCompare left right) =
+            expressionNames left ++ expressionNames right
+        expressionNames (StringConcat left right) =
+            expressionNames left ++ expressionNames right
         expressionNames (Unary _ value) = expressionNames value
         expressionNames (Binary _ left right) = expressionNames left ++ expressionNames right
 
@@ -399,6 +425,14 @@ compileExpression symbols (Length array) = do
 compileExpression symbols (StringLength value) = do
     compiled <- compileExpression symbols value
     pure (compiled ++ [StrLen])
+compileExpression symbols (StringCompare left right) = do
+    leftCode <- compileExpression symbols left
+    rightCode <- compileExpression symbols right
+    pure (leftCode ++ rightCode ++ [StrCmp])
+compileExpression symbols (StringConcat left right) = do
+    leftCode <- compileExpression symbols left
+    rightCode <- compileExpression symbols right
+    pure (leftCode ++ rightCode ++ [StrCat])
 compileExpression symbols (Unary operator value) = do
     compiled <- compileExpression symbols value
     pure (compiled ++ [ApplyUnary operator])
@@ -495,6 +529,18 @@ execute symbols code = runST $ do
                                 run (pc + 1) (VInt (strlenUtf8 text) : remaining) environment output
                             _: _ -> pure (Left "Runtime error: strlen expects a string")
                             [] -> pure (Left "Runtime error: stack underflow during strlen")
+                    StrCmp ->
+                        case stack of
+                            right:left:remaining ->
+                                case (left, right) of
+                                    (VString leftText, VString rightText) ->
+                                        let result = case strcmpUtf8 leftText rightText of
+                                                LT -> -1
+                                                EQ -> 0
+                                                GT -> 1
+                                        in run (pc + 1) (VInt result : remaining) environment output
+                                    _ -> pure (Left "Runtime error: strcmp expects two strings")
+                            _ -> pure (Left "Runtime error: stack underflow during strcmp")
                     StoreIndex index ->
                         case stack of
                             value:position:remaining -> do

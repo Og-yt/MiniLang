@@ -1,11 +1,14 @@
 module Main (main) where
 
 import Control.Monad (unless)
+import qualified Data.Text as T
 import Language.Minilang (Value(..), runSource)
+import Language.Stdlib.String.Strcmp (strcmp, strcmpUtf8)
 import System.Exit (exitFailure)
 
 main :: IO ()
 main = do
+    checkStringCompare
     expect "arithmetic and precedence"
         "print(2 + 3 * 4);"
         (Right [VInt 14])
@@ -129,6 +132,21 @@ main = do
     expect "strlen argument type"
         "import \"String\"; print(strlen(1));"
         (Left "Runtime error: strlen expects a string")
+    expect "strcmp compares strings"
+        "import \"String\"; print(strcmp(\"abc\", \"abc\")); print(strcmp(\"abc\", \"abd\")); print(strcmp(\"abd\", \"abc\")); print(strcmp(\"a\", \"ab\"));"
+        (Right [VInt 0, VInt (-1), VInt 1, VInt (-1)])
+    expect "strcmp stops at NUL and compares UTF-8 strings"
+        "import \"String\"; print(strcmp(\"a\\0z\", \"a\\0b\")); print(strcmp(\"あ\", \"い\"));"
+        (Right [VInt 0, VInt (-1)])
+    expect "strcmp requires String import"
+        "print(strcmp(\"a\", \"b\"));"
+        (Left "Compile error: String requires import \"String\"")
+    expect "strcmp argument types"
+        "import \"String\"; print(strcmp(\"a\", 1));"
+        (Left "Runtime error: strcmp expects two strings")
+    expect "string concatenation"
+        "import \"String\"; print(\"Hello \" \"World\");"
+        (Right [VString "Hello World"])
     expect "array access inside strlen requires Array import"
         "import \"String\"; print(strlen(a[0]));"
         (Left "Compile error: Array requires import \"Array\"")
@@ -138,6 +156,9 @@ main = do
     expect "invalid string escape"
         "import \"String\"; print(strlen(\"bad\\q\"));"
         (Left "Syntax error: could not parse the program")
+    expect "malformed while after import"
+        "import \"String\"; while (true { print(1); }"
+        (Left "Syntax error: invalid while statement")
     expect "import Array without semicolon"
         "import \"Array\"\nArray<int> arr = [5,3,1,2,4]; print(arr[1]);"
         (Right [VInt 3])
@@ -209,3 +230,10 @@ expect label source expected =
         actual -> do
             putStrLn ("FAIL: " ++ label ++ "\n  expected: " ++ show expected ++ "\n  got:      " ++ show actual)
             exitFailure
+
+checkStringCompare :: IO ()
+checkStringCompare = do
+    actual <- strcmp (T.pack "a\0ignored") (T.pack "a\0different")
+    unless (actual == EQ && strcmpUtf8 "あ" "い" == LT) $ do
+        putStrLn ("FAIL: Haskell strcmp helpers returned " ++ show actual)
+        exitFailure

@@ -29,6 +29,8 @@ data Expr
     | Index Expr Expr
     | Length Expr
     | StringLength Expr
+    | StringCompare Expr Expr
+    | StringConcat Expr Expr
     | Unary UnaryOp Expr
     | Binary BinOp Expr Expr
     deriving (Eq, Show)
@@ -72,6 +74,8 @@ data Instruction
     | StoreIndex VarIndex
     | ArrayLen
     | StrLen
+    | StrCmp
+    | StrCat
     | Jump Int
     | JumpIfFalse Int
     | Halt

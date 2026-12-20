@@ -52,6 +52,8 @@ expressionUsesArray (Variable _) = False
 expressionUsesArray (Index _ _) = True
 expressionUsesArray (Length _) = True
 expressionUsesArray (StringLength value) = expressionUsesArray value
+expressionUsesArray (StringCompare left right) =
+    expressionUsesArray left || expressionUsesArray right
 expressionUsesArray (Unary _ value) = expressionUsesArray value
 expressionUsesArray (Binary _ left right) =
     expressionUsesArray left || expressionUsesArray right
@@ -64,6 +66,8 @@ expressionUsesString (Index array position) =
     expressionUsesString array || expressionUsesString position
 expressionUsesString (Length value) = expressionUsesString value
 expressionUsesString (StringLength _) = True
+expressionUsesString (StringCompare _ _) = True
+expressionUsesString (StringConcat _ _) = True
 expressionUsesString (Unary _ value) = expressionUsesString value
 expressionUsesString (Binary _ left right) =
     expressionUsesString left || expressionUsesString right

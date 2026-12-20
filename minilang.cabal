@@ -5,6 +5,8 @@ build-type:         Simple
 
 library
     exposed-modules:     Language.Minilang
+                       , Language.Stdlib.String.Strcmp
+                       , Language.Stdlib.String.Strcat
     other-modules:       Language.Control.For
                        , Language.Control.While
                        , Language.Minilang.Environment
@@ -16,7 +18,7 @@ library
                        , Language.Stdlib.String.Strlen
 
     hs-source-dirs:      src
-    build-depends:       base >=4.12 && <5, array, containers
+    build-depends:       base >=4.12 && <5, array, containers, text
     default-language:    Haskell2010
 
 executable minilang
@@ -29,5 +31,5 @@ test-suite minilang-test
     type:                exitcode-stdio-1.0
     main-is:             Spec.hs
     hs-source-dirs:      test
-    build-depends:       base >=4.12 && <5, minilang, array, containers
+    build-depends:       base >=4.12 && <5, minilang, array, containers, text
     default-language:    Haskell2010
