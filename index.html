@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+    <title>MiniLang Editor</title>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="renderer.js"></script>
+</head>
+<body>
+    <header class="toolbar">
+        <strong>MiniLang Editor</strong>
+        <button id="open-file">ファイルを開く</button>
+        <button id="open-folder">フォルダーを開く</button>
+        <button id="save">保存 <span>Ctrl+S</span></button>
+        <button id="run" class="run">▶ 実行 <span>F5</span></button>
+    </header>
+    <main>
+        <nav class="activity"><button id="toggle-explorer" title="エクスプローラーの表示切替" aria-label="エクスプローラーの表示切替">☰</button></nav>
+        <aside id="explorer" class="explorer">
+            <h2>エクスプローラー</h2>
+            <div id="folder-name" class="folder-name">フォルダーを開いてください</div>
+            <div id="tree" class="tree"></div>
+        </aside>
+        <section class="workspace" aria-label="エディター">
+            <div class="tab"><span id="filename">Untitled</span><span class="tab-language">MiniLang</span></div>
+            <div class="editor-area">
+                <pre id="line-numbers" class="line-numbers" aria-hidden="true">1</pre>
+                <div class="code-area">
+                    <pre id="highlight" aria-hidden="true"></pre>
+                    <textarea id="editor" aria-label="ソースコード" spellcheck="false" wrap="off"></textarea>
+                </div>
+            </div>
+            <section class="output-area">
+                <h2>出力</h2>
+                <pre id="output" aria-live="polite"></pre>
+            </section>
+        </section>
+    </main>
+    <footer><span>MiniLang Editor</span><span id="cursor">Ln 1, Col 1</span></footer>
+</body>
+</html>
