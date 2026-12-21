@@ -8,7 +8,6 @@
 
 highlight/out
 highlight/dist
-highlight/node_modules
 highlight/.vscode
 highlight/.vscode-test/
 highlight/*.vsix

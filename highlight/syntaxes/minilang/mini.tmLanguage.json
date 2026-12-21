@@ -3,6 +3,10 @@
     "scopeName": "source.mini",
     "patterns": [
         {
+            "name": "string.quoted.double.mini",
+            "match": "\"(?:\\\\[^\\r\\n]|[^\"\\\\\\r\\n])*\"?"
+        },
+        {
             "match": "(?<![\\p{L}\\p{N}_])(let)([ \\t]+)([\\p{L}_][\\p{L}\\p{N}_]*)",
             "captures": {
                 "1": {
