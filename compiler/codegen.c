@@ -2,6 +2,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "minilang.h"
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 typedef enum
 {
     NODE_NUM,
@@ -20,7 +27,7 @@ typedef struct NODE
 // json parser for the AST nodes
 const char *p;
 
-void skip_ws()
+void skip_ws(void)
 {
     while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
     {
@@ -28,7 +35,7 @@ void skip_ws()
     }
 }
 
-NODE *parse_json_ast()
+NODE *parse_json_ast(void)
 {
     skip_ws();
 
@@ -88,8 +95,26 @@ void gen(NODE *node)
     printf("    str x0, [sp, #-16]!\n");
 }
 
-int main()
+int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "--parse") == 0)
+    {
+#ifdef _WIN32
+        if (_setmode(_fileno(stdin), _O_BINARY) == -1 ||
+            _setmode(_fileno(stdout), _O_BINARY) == -1)
+        {
+            fputs("Error: could not configure binary streams\n", stderr);
+            return 1;
+        }
+#endif
+        return parse_minilang(stdin, stdout, stderr);
+    }
+    if (argc != 1)
+    {
+        fprintf(stderr, "Usage: %s [--parse]\n", argv[0]);
+        return 1;
+    }
+
     char buf[4096];
     size_t n = fread(buf, 1, sizeof(buf) - 1, stdin);
     buf[n] = '\0';

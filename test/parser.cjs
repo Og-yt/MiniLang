@@ -1,0 +1,101 @@
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const compiler = process.argv[2];
+if (!compiler) {
+    console.error("Usage: node test\\parser.cjs <codegen executable>");
+    process.exit(1);
+}
+
+function run(input, args = ["--parse"]) {
+    const result = spawnSync(compiler, args, { input, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+    if (result.error) throw result.error;
+    return result;
+}
+
+function parse(source) {
+    const result = run(source);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    return JSON.parse(result.stdout);
+}
+
+function invalid(source, message = "Syntax error: could not parse the program\n") {
+    const result = run(source);
+    assert.equal(result.status, 1, source.toString());
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr.replace(/\r\n/g, "\n"), message);
+}
+
+const arithmetic = parse("int total = 123456789012345678901234567890 + 2 * -3; print(total);");
+assert.equal(arithmetic.kind, "program");
+assert.deepEqual(arithmetic.children.map(node => node.kind), ["declare", "print"]);
+assert.equal(arithmetic.children[0].value, "total");
+const sum = arithmetic.children[0].children[0];
+assert.equal(sum.value, "Add");
+assert.equal(sum.children[0].value, "123456789012345678901234567890");
+assert.equal(sum.children[1].value, "Multiply");
+assert.equal(sum.children[1].children[1].value, "Negate");
+
+const source = [
+    'import "Array"; import "String"',
+    'Array<double> values = [1, 2]; values[0] = len(values);',
+    'for (int i = 0; i < 2; i = i + 1) {',
+    '  if (true && !false) { print(strcat("a\\0" "😀", "b")); }',
+    '  else { print(strrchr("x", 120)); }',
+    '}',
+    'while (false) { print(strcmp("a", strrev("b"))); }'
+].join("\n");
+const program = parse(source);
+assert.deepEqual(program.children.map(node => node.kind),
+    ["import", "import", "arrayDeclare", "arrayAssign", "for", "while"]);
+const loop = program.children[4];
+assert.deepEqual(loop.children.map(node => node.kind), ["declare", "binary", "assign", "block"]);
+const conditional = loop.children[3].children[0];
+assert.deepEqual(conditional.children.map(node => node.kind), ["binary", "block", "block"]);
+const concat = conditional.children[1].children[0].children[0];
+assert.equal(concat.kind, "stringConcat");
+assert.equal(concat.children[0].value, "a\0😀");
+assert.equal(parse('import "String"; print("" "");').children[1].children[0].value, "");
+
+const unicode = parse("\ufefflet 変数𞥑 = 7; print(変数𞥑);");
+assert.equal(unicode.children[0].value, "変数𞥑");
+assert.equal(unicode.children[1].children[0].value, "変数𞥑");
+assert.equal(parse("while = 1;").children[0].kind, "assign");
+assert.equal(parse("print(" + "9".repeat(5000) + ");").children[0].children[0].value.length, 5000);
+assert.equal(parse('print("' + "a".repeat(5000) + '");').children[0].children[0].value.length, 5000);
+
+for (const filename of ["array.mini", "demo.mini", "factorial.mini"]) {
+    const text = fs.readFileSync(path.join(__dirname, "..", "examples", filename), "utf8");
+    assert.equal(parse(text).kind, "program");
+}
+
+for (const text of [
+    "print(1", "for (", "let x = ;", "print(1); @", "print(\"\\q\");",
+    "import \"Array\"; Array<int> x = [1,];", "let 😀 = 1;", "print(1) trailing"
+]) invalid(text);
+invalid(Buffer.from([0x70, 0x72, 0x69, 0x6e, 0x74, 0x28, 0xff, 0x29, 0x3b]));
+invalid("while (true { print(1); }", "Syntax error: invalid while statement\n");
+invalid("while (true) { print(1);", "Syntax error: invalid while statement\n");
+invalid("print(" + "(".repeat(5000) + "1" + ")".repeat(5000) + ");",
+    "Error: source nesting is too deep\n");
+invalid("while (" + "!".repeat(5000) + "true) {}",
+    "Error: source nesting is too deep\n");
+invalid("if (true) {".repeat(500) + "print(1);" + "}".repeat(500),
+    "Error: source nesting is too deep\n");
+const longChain = run("print(" + Array(30000).fill("1").join("+") + ");");
+assert.equal(longChain.status, 0, longChain.stderr);
+let chain = JSON.parse(longChain.stdout).children[0].children[0];
+let operators = 0;
+while (chain.kind === "binary") {
+    operators++;
+    chain = chain.children[0];
+}
+assert.equal(operators, 29999);
+
+const legacy = run('{"type":"NumberLiteral","value":42}', []);
+assert.equal(legacy.status, 0);
+assert.match(legacy.stdout, /mov w0, #42/);
+console.log("MiniLang parser tests passed.");
