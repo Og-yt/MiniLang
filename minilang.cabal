@@ -16,6 +16,7 @@ library
                        , Language.Stdlib.Array
                        , Language.Stdlib.String
                        , Language.Stdlib.String.Strrchr
+                       , Language.Stdlib.String.Strrev
                        , Language.Stdlib.String.Strlen
 
     hs-source-dirs:      src

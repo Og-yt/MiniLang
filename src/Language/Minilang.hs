@@ -17,6 +17,7 @@ import Language.Stdlib.Array (arrayIndex, arrayLength, arrayUpdate, buildArray)
 import Language.Stdlib.String.Strcmp (strcmpUtf8)
 import Language.Stdlib.String.Strlen (strlenUtf8)
 import Language.Stdlib.String.Strrchr (strrchr)
+import Language.Stdlib.String.Strrev (strrev)
 import Language.Minilang.Types
     ( Stack
     , Code
@@ -43,6 +44,7 @@ import Language.Minilang.Types
         , StrCmp
         , StrCat
         , Strrchr
+        , StrRev
         , Jump
         )
     , Stmt(..)
@@ -319,6 +321,14 @@ stringReverseCharacter = do
     _ <- symbol ")"
     pure (StringReverseCharacter string character)
 
+stringReverse :: ReadP Expr
+stringReverse = do
+    _ <- keyword "strrev"
+    _ <- symbol "("
+    string <- expression
+    _ <- symbol ")"
+    pure (StringReverse string)
+
 stringLiteral :: ReadP String
 stringLiteral = do
     _ <- string "\""
@@ -376,6 +386,7 @@ makeSymbolTable statements = Map.fromList (zip uniqueNames [0..])
             expressionNames left ++ expressionNames right
         expressionNames (StringReverseCharacter value character) =
             expressionNames value ++ expressionNames character
+        expressionNames (StringReverse value) = expressionNames value
         expressionNames (Unary _ value) = expressionNames value
         expressionNames (Binary _ left right) = expressionNames left ++ expressionNames right
 
@@ -457,6 +468,9 @@ compileExpression symbols (StringReverseCharacter value character) = do
     valueCode <- compileExpression symbols value
     characterCode <- compileExpression symbols character
     pure (valueCode ++ characterCode ++ [Strrchr])
+compileExpression symbols (StringReverse value) = do
+    compiled <- compileExpression symbols value
+    pure (compiled ++ [StrRev])
 compileExpression symbols (Unary operator value) = do
     compiled <- compileExpression symbols value
     pure (compiled ++ [ApplyUnary operator])
@@ -587,6 +601,11 @@ execute symbols code = runST $ do
                                             pure (Left "Runtime error: strrchr expects a valid Unicode code point")
                                     _ -> pure (Left "Runtime error: strrchr expects a string and an integer")
                             _ -> pure (Left "Runtime error: stack underflow during strrchr")
+                    StrRev ->
+                        case stack of
+                            VString str:remaining ->
+                                run (pc + 1) (VString (strrev str) : remaining) environment output
+                            _ -> pure (Left "Runtime error: strrev expects a string")
                     StoreIndex index ->
                         case stack of
                             value:position:remaining -> do
