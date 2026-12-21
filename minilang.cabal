@@ -15,6 +15,7 @@ library
                        , Language.Minilang.Types
                        , Language.Stdlib.Array
                        , Language.Stdlib.String
+                       , Language.Stdlib.String.Strrchr
                        , Language.Stdlib.String.Strlen
 
     hs-source-dirs:      src

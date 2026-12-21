@@ -16,6 +16,7 @@ import Language.Minilang.Import (validateImport, statementUsesArray, statementUs
 import Language.Stdlib.Array (arrayIndex, arrayLength, arrayUpdate, buildArray)
 import Language.Stdlib.String.Strcmp (strcmpUtf8)
 import Language.Stdlib.String.Strlen (strlenUtf8)
+import Language.Stdlib.String.Strrchr (strrchr)
 import Language.Minilang.Types
     ( Stack
     , Code
@@ -41,6 +42,7 @@ import Language.Minilang.Types
         , StrLen
         , StrCmp
         , StrCat
+        , Strrchr
         , Jump
         )
     , Stmt(..)
@@ -81,6 +83,12 @@ runSource source = do
     let symbols = makeSymbolTable statements
     code <- compileProgram symbols statements
     execute symbols code
+
+isUnicodeScalar :: Integer -> Bool
+isUnicodeScalar codepoint =
+    codepoint >= 0
+        && codepoint <= 0x10ffff
+        && not (codepoint >= 0xd800 && codepoint <= 0xdfff)
 
 parseProgram :: String -> Either String ([String], Program)
 parseProgram source =
@@ -283,6 +291,7 @@ atom =
         <$> (keyword "strcmp" *> between (symbol "(") (symbol ")") stringCompareArguments))
     <++ (uncurry StringConcat
         <$> (keyword "strcat" *> between (symbol "(") (symbol ")") stringConcatArguments))
+    <++ stringReverseCharacter
     <++ indexOrVariable
     <++ between (symbol "(") (symbol ")") expression
 
@@ -299,6 +308,16 @@ stringConcatArguments = do
     _ <- symbol ","
     right <- expression
     pure (left, right)
+
+stringReverseCharacter :: ReadP Expr
+stringReverseCharacter = do
+    _ <- keyword "strrchr"
+    _ <- symbol "("
+    string <- expression
+    _ <- symbol ","
+    character <- expression
+    _ <- symbol ")"
+    pure (StringReverseCharacter string character)
 
 stringLiteral :: ReadP String
 stringLiteral = do
@@ -355,6 +374,8 @@ makeSymbolTable statements = Map.fromList (zip uniqueNames [0..])
             expressionNames left ++ expressionNames right
         expressionNames (StringConcat left right) =
             expressionNames left ++ expressionNames right
+        expressionNames (StringReverseCharacter value character) =
+            expressionNames value ++ expressionNames character
         expressionNames (Unary _ value) = expressionNames value
         expressionNames (Binary _ left right) = expressionNames left ++ expressionNames right
 
@@ -432,6 +453,10 @@ compileExpression symbols (StringConcat left right) = do
     leftCode <- compileExpression symbols left
     rightCode <- compileExpression symbols right
     pure (leftCode ++ rightCode ++ [StrCat])
+compileExpression symbols (StringReverseCharacter value character) = do
+    valueCode <- compileExpression symbols value
+    characterCode <- compileExpression symbols character
+    pure (valueCode ++ characterCode ++ [Strrchr])
 compileExpression symbols (Unary operator value) = do
     compiled <- compileExpression symbols value
     pure (compiled ++ [ApplyUnary operator])
@@ -548,6 +573,20 @@ execute symbols code = runST $ do
                                         run (pc + 1) (VString (leftText ++ rightText) : remaining) environment output
                                     _ -> pure (Left "Runtime error: strcat expects two strings")
                             _ -> pure (Left "Runtime error: stack underflow during strcat")
+                    Strrchr ->
+                        case stack of
+                            character:string:remaining ->
+                                case (character, string) of
+                                    (VInt codepoint, VString str)
+                                        | isUnicodeScalar codepoint ->
+                                            case strrchr str (toEnum (fromInteger codepoint)) of
+                                                Nothing -> run (pc + 1) (VInt (-1) : remaining) environment output
+                                                Just index ->
+                                                    run (pc + 1) (VInt (fromIntegral index) : remaining) environment output
+                                        | otherwise ->
+                                            pure (Left "Runtime error: strrchr expects a valid Unicode code point")
+                                    _ -> pure (Left "Runtime error: strrchr expects a string and an integer")
+                            _ -> pure (Left "Runtime error: stack underflow during strrchr")
                     StoreIndex index ->
                         case stack of
                             value:position:remaining -> do

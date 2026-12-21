@@ -144,6 +144,27 @@ main = do
     expect "strcmp argument types"
         "import \"String\"; print(strcmp(\"a\", 1));"
         (Left "Runtime error: strcmp expects two strings")
+    expect "strrchr finds the last matching character"
+        "import \"String\"; print(strrchr(\"banana\", 97)); print(strrchr(\"あいあ\", 12354));"
+        (Right [VInt 5, VInt 6])
+    expect "strrchr returns the terminating NUL position"
+        "import \"String\"; print(strrchr(\"a\\0ignored\", 0));"
+        (Right [VInt 1])
+    expect "strrchr returns -1 when the character is absent"
+        "import \"String\"; print(strrchr(\"banana\", 120));"
+        (Right [VInt (-1)])
+    expect "strrchr requires String import"
+        "print(strrchr(\"banana\", 97));"
+        (Left "Compile error: String requires import \"String\"")
+    expect "strrchr argument types"
+        "import \"String\"; print(strrchr(1, 97));"
+        (Left "Runtime error: strrchr expects a string and an integer")
+    expect "strrchr rejects a non-integer code point"
+        "import \"String\"; print(strrchr(\"banana\", true));"
+        (Left "Runtime error: strrchr expects a string and an integer")
+    expect "strrchr rejects invalid Unicode code points"
+        "import \"String\"; print(strrchr(\"banana\", 1114112));"
+        (Left "Runtime error: strrchr expects a valid Unicode code point")
     expect "strcat returns concatenated strings"
         "import \"String\"; let a = \"Hello \"; let b = \"World\"; print(7); print(strcat(a, b)); print(strcat(strcat(\"\", \"x\"), \"y\"));"
         (Right [VInt 7, VString "Hello World", VString "xy"])

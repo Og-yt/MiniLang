@@ -31,6 +31,7 @@ data Expr
     | StringLength Expr
     | StringCompare Expr Expr
     | StringConcat Expr Expr
+    | StringReverseCharacter Expr Expr
     | Unary UnaryOp Expr
     | Binary BinOp Expr Expr
     deriving (Eq, Show)
@@ -76,6 +77,7 @@ data Instruction
     | StrLen
     | StrCmp
     | StrCat
+    | Strrchr
     | Jump Int
     | JumpIfFalse Int
     | Halt

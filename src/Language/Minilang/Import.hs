@@ -54,6 +54,8 @@ expressionUsesArray (Length _) = True
 expressionUsesArray (StringLength value) = expressionUsesArray value
 expressionUsesArray (StringCompare left right) = expressionUsesArray left || expressionUsesArray right
 expressionUsesArray (StringConcat left right) = expressionUsesArray left || expressionUsesArray right
+expressionUsesArray (StringReverseCharacter value character) =
+    expressionUsesArray value || expressionUsesArray character
 expressionUsesArray (Unary _ value) = expressionUsesArray value
 expressionUsesArray (Binary _ left right) = expressionUsesArray left || expressionUsesArray right
 
@@ -66,5 +68,6 @@ expressionUsesString (Length value) = expressionUsesString value
 expressionUsesString (StringLength _) = True
 expressionUsesString (StringCompare _ _) = True
 expressionUsesString (StringConcat _ _) = True
+expressionUsesString (StringReverseCharacter _ _) = True
 expressionUsesString (Unary _ value) = expressionUsesString value
 expressionUsesString (Binary _ left right) = expressionUsesString left || expressionUsesString right
