@@ -1,0 +1,14 @@
+/dist-newstyle/**/setup-config
+/dist-newstyle/**/cache/config
+/dist-newstyle/cache/compiler
+/dist-newstyle/cache/elaborated-plan
+/dist-newstyle/cache/improved-plan
+**/bin/
+**/obj/
+
+highlight/out
+highlight/dist
+highlight/node_modules
+highlight/.vscode
+highlight/.vscode-test/
+highlight/*.vsix
