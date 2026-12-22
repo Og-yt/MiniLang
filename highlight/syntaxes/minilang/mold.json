@@ -1,0 +1,15 @@
+{
+    "patterns": [
+        {
+            "match": "(?<![\\p{L}\\p{N}_])(class|struct)([ \\t]+)([\\p{L}_][\\p{L}\\p{N}_]*)",
+            "captures": {
+                "1": { "name": "constant.language.boolean.mini" },
+                "3": { "name": "constant.language.mold.mini" }
+            }
+        },
+        {
+            "name": "constant.language.mold.mini",
+            "match": "(?<![\\p{L}\\p{N}_])(class|struct)(?![\\p{L}\\p{N}_])"
+        }
+    ]
+}

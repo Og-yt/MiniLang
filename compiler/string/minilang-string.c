@@ -13,8 +13,13 @@ int minilang_string_compare(const MINILANG_STRING *a, const MINILANG_STRING *b)
     size_t left = minilang_string_length(a);
     size_t right = minilang_string_length(b);
     size_t common = left < right ? left : right;
+
     int result = memcmp(a->data, b->data, common);
+
     if (result != 0)
+    {
         return result < 0 ? -1 : 1;
+    }
+    
     return (left > right) - (left < right);
 }

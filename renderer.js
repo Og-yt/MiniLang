@@ -59,6 +59,8 @@ function tokenClass(scope) {
         return "token-operator";
     if (scope.startsWith("keyword."))
         return "token-keyword";
+    if (scope.startsWith("constant.language.mold"))
+        return "token-mold";
     if (scope.startsWith("constant.numeric"))
         return "token-number";
     if (scope.startsWith("constant."))

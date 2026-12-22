@@ -72,6 +72,7 @@ function tokenClass(scope: string): string {
     if (scope.startsWith("string.")) return "token-string";
     if (scope.startsWith("keyword.operator")) return "token-operator";
     if (scope.startsWith("keyword.")) return "token-keyword";
+    if (scope.startsWith("constant.language.mold")) return "token-mold";
     if (scope.startsWith("constant.numeric")) return "token-number";
     if (scope.startsWith("constant.")) return "token-type";
     if (scope.startsWith("support.function")) return "token-function";

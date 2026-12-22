@@ -108,7 +108,8 @@ electron_1.ipcMain.handle("minilang:grammar", async () => {
         "literals.json",
         "operators.json",
         "punctuation.json",
-        "identifiers.json"
+        "mold.json",
+        "identifiers.json",
     ];
     const patterns = [];
     for (const fragmentName of fragmentNames) {

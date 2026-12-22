@@ -80,7 +80,8 @@ ipcMain.handle("minilang:grammar", async () => {
         "literals.json",
         "operators.json",
         "punctuation.json",
-        "identifiers.json"
+        "mold.json",
+        "identifiers.json",
     ];
     const patterns: unknown[] = [];
     for (const fragmentName of fragmentNames) {
