@@ -53,6 +53,10 @@ typedef struct
     ParseError error;
 } Parser;
 
+int parser_enter_nesting(Parser *parser);
+void *parser_allocate(Parser *parser, size_t size);
+void parser_destroy(Parser *parser);
+int parser_tokenize(Parser *parser, const char *source, size_t length);
 Token *peek(Parser *parser, size_t offset);
 int token_is(const Token *token, const char *text);
 int at(Parser *parser, const char *text);
@@ -62,6 +66,8 @@ Node *node(Parser *parser, const char *kind, const char *value, size_t length);
 void add_child(Node *parent, Node *child);
 Node *expression(Parser *parser);
 Node *block(Parser *parser);
+Node *parser_program(Parser *parser);
+void print_ast(FILE *output, const Node *value);
 
 Node *function_expression(Parser *parser);
 Node *function_call(Parser *parser, const Token *name);

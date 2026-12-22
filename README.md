@@ -30,10 +30,14 @@ The C parser reads UTF-8 MiniLang source from standard input and writes a JSON
 AST. Build and run it on Windows with Clang:
 
 ```powershell
-clang -std=c11 -Wall -Wextra compiler\codegen.c compiler\minilang.c compiler\mini-function.c compiler\runtime.c compiler\string\minilang-string.c -o compiler\codegen.exe
+clang -std=c11 -Wall -Wextra -g compiler\codegen.c compiler\minilang.c compiler\parser-core.c compiler\lexer.c compiler\ast.c compiler\parser-expression.c compiler\parser-statement.c compiler\string-stream.c compiler\mini-function.c compiler\runtime.c compiler\string\minilang-string.c -o compiler\codegen.exe
 cmd /c "compiler\codegen.exe --parse < examples\factorial.mini"
 node test\parser.cjs compiler\codegen.exe
 ```
+
+The parser is split into `lexer.c`, `parser-expression.c`,
+`parser-statement.c`, `parser-core.c`, and `ast.c`; `minilang.c` coordinates
+input, parsing and execution. Both build commands include debug symbols.
 
 Each AST node has a `kind`, a `children` array and, when applicable, a string
 `value`. Integer values are decimal source text, so they are not restricted to

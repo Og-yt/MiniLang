@@ -9,9 +9,15 @@ fs.mkdirSync(outputDirectory, { recursive: true });
 const executable = path.join(outputDirectory, process.platform === "win32" ? "codegen.exe" : "codegen");
 const compiler = process.env.CC || "clang";
 const result = spawnSync(compiler, [
-    "-std=c11", "-Wall", "-Wextra",
+    "-std=c11", "-Wall", "-Wextra", "-g",
     path.join(__dirname, "codegen.c"),
     path.join(__dirname, "minilang.c"),
+    path.join(__dirname, "parser-core.c"),
+    path.join(__dirname, "lexer.c"),
+    path.join(__dirname, "ast.c"),
+    path.join(__dirname, "parser-expression.c"),
+    path.join(__dirname, "parser-statement.c"),
+    path.join(__dirname, "string-stream.c"),
     path.join(__dirname, "mini-function.c"),
     path.join(__dirname, "runtime.c"),
     path.join(__dirname, "string", "minilang-string.c"),

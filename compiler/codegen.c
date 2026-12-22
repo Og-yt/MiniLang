@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
+#include <math.h>
 
 #include "minilang.h"
 
@@ -11,9 +13,31 @@
 
 typedef enum
 {
+    /* Node kinds for the AST */
+    // Basic arithmetic operators
     NODE_NUM,
     NODE_ADD,
-    NODE_SUB
+    NODE_SUB,
+    NODE_MUL,
+    NODE_DIV,
+    NODE_MOD,
+
+    /* Bitwise operators */
+    NODE_OR,          // Bitwise OR
+    NODE_AND,         // Bitwise AND
+    NODE_NOT,         // Bitwise NOT
+    NODE_XOR,         // Bitwise XOR
+    NODE_LEFT_SHIFT,  // Bitwise left shift
+    NODE_RIGHT_SHIFT, // Bitwise right shift
+
+    /* Self-made operators */
+    NODE_SQRT,  // Square root --    |/2|
+    NODE_CBRT,  // Cube root --      |/3|
+    NODE_ABS,   // Absolute value -- |!|
+    NODE_LOG,   // Logarithm --      |l|
+    NODE_LOG2,  // Logarithm 2 --    |l2|
+    NODE_LOG10, // Logarithm 10 --   |l10|
+    NODE_EXP,   // Exponential --    |e|
 } NODEKIND;
 
 typedef struct NODE
@@ -52,8 +76,80 @@ NODE *parse_json_ast(void)
     else
     {
         char *op_pos = strstr(p, "\"operator\":");
-        
-        node->kind = (*(op_pos + 12) == '+') ? NODE_ADD : NODE_SUB;
+
+        char op = *(op_pos + 12);
+        if (op == '+')
+        {
+            node->kind = NODE_ADD;
+        }
+        else if (op == '-')
+        {
+            node->kind = NODE_SUB;
+        }
+        else if (op == '*')
+        {
+            node->kind = NODE_MUL;
+        }
+        else if (op == '/')
+        {
+            node->kind = NODE_DIV;
+        }
+        else if (op == '%')
+        {
+            node->kind = NODE_MOD;
+        }
+        else if (op == '|')
+        {
+            node->kind = NODE_OR;
+        }
+        else if (op == '&')
+        {
+            node->kind = NODE_AND;
+        }
+        else if (op == '^')
+        {
+            node->kind = NODE_XOR;
+        }
+        else if (op == '~')
+        {
+            node->kind = NODE_NOT;
+        }
+        else if (op == '<<')
+        {
+            node->kind = NODE_LEFT_SHIFT;
+        }
+        else if (op == '>>')
+        {
+            node->kind = NODE_RIGHT_SHIFT;
+        }
+        else if (op == '|/2|')
+        {
+            node->kind = NODE_SQRT;
+        }
+        else if (op == '|!|')
+        {
+            node->kind = NODE_ABS;
+        }
+        else if (op == '|/3|')
+        {
+            node->kind = NODE_CBRT;
+        }
+        else if (op == '|l|')
+        {
+            node->kind = NODE_LOG;
+        }
+        else if (op == '|l2|')
+        {
+            node->kind = NODE_LOG2;
+        }
+        else if (op == '|l10|')
+        {
+            node->kind = NODE_LOG10;
+        }
+        else if (op == '|e|')
+        {
+            node->kind = NODE_EXP;
+        }
 
         p = strstr(op_pos, "\"left\":") + 7;
         node->left = parse_json_ast();
@@ -90,6 +186,70 @@ void gen(NODE *node)
     else if (node->kind == NODE_SUB)
     {
         printf("    sub w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_MUL)
+    {
+        printf("    mul w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_DIV)
+    {
+        printf("    sdiv w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_MOD)
+    {
+        printf("    srem w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_OR)
+    {
+        printf("    orr w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_AND)
+    {
+        printf("    and w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_XOR)
+    {
+        printf("    eor w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_NOT)
+    {
+        printf("    mvn w0, w0\n");
+    }
+    else if (node->kind == NODE_LEFT_SHIFT)
+    {
+        printf("    lsl w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_RIGHT_SHIFT)
+    {
+        printf("    lsr w0, w0, w1\n");
+    }
+    else if (node->kind == NODE_SQRT)
+    {
+        printf("    fsqrt w0, w0\n");
+    }
+    else if (node->kind == NODE_ABS)
+    {
+        printf("    fabs w0, w0\n");
+    }
+    else if (node->kind == NODE_CBRT)
+    {
+        printf("    fcbrt w0, w0\n");
+    }
+    else if (node->kind == NODE_LOG)
+    {
+        printf("    flog w0, w0\n");
+    }
+    else if (node->kind == NODE_LOG2)
+    {
+        printf("    flog2 w0, w0\n");
+    }
+    else if (node->kind == NODE_LOG10)
+    {
+        printf("    flog10 w0, w0\n");
+    }
+    else if (node->kind == NODE_EXP)
+    {
+        printf("    fexp w0, w0\n");
     }
 
     printf("    str x0, [sp, #-16]!\n");

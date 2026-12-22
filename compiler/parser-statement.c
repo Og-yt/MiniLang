@@ -1,0 +1,348 @@
+#include "minilang-internal.h"
+
+static Node *statement(Parser *parser);
+
+Node *block(Parser *parser)
+{
+    if (!consume(parser, "{"))
+    {
+        return NULL;
+    }
+
+    Node *result = node(parser, "block", NULL, 0);
+    while (parser->error == PARSE_OK && !at(parser, "}"))
+    {
+        if (peek(parser, 0)->kind == TOKEN_EOF)
+        {
+            parser->error = PARSE_SYNTAX;
+            return NULL;
+        }
+
+        add_child(result, statement(parser));
+    }
+
+    if (!consume(parser, "}"))
+    {
+        return NULL;
+    }
+
+    return result;
+}
+
+static Node *declaration(Parser *parser)
+{
+    if (parser->error != PARSE_OK)
+    {
+        return NULL;
+    }
+
+    parser->position++;
+
+    Token *name = identifier(parser);
+    if (!name || !consume(parser, "="))
+    {
+        return NULL;
+    }
+
+    Node *result = node(parser, "declare", name->text, name->length);
+    add_child(result, expression(parser));
+    if (!consume(parser, ";"))
+    {
+        return NULL;
+    }
+
+    return result;
+}
+
+static Node *array_declaration(Parser *parser)
+{
+    if (!consume(parser, "Array") || !consume(parser, "<"))
+    {
+        return NULL;
+    }
+
+    Token *type = identifier(parser);
+    if (!type)
+    {
+        return NULL;
+    }
+
+    if (!token_is(type, "int") && !token_is(type, "double") && !token_is(type, "string"))
+    {
+        parser->error = PARSE_SYNTAX;
+        return NULL;
+    }
+
+    if (!consume(parser, ">"))
+    {
+        return NULL;
+    }
+
+    Token *name = identifier(parser);
+    if (!name || !consume(parser, "=") || !consume(parser, "["))
+    {
+        return NULL;
+    }
+
+    Node *result = node(parser, "arrayDeclare", name->text, name->length);
+    if (!at(parser, "]"))
+    {
+        add_child(result, expression(parser));
+        while (parser->error == PARSE_OK && at(parser, ","))
+        {
+            parser->position++;
+            add_child(result, expression(parser));
+        }
+    }
+
+    if (!consume(parser, "]") || !consume(parser, ";"))
+    {
+        return NULL;
+    }
+
+    return result;
+}
+
+static Node *assignment(Parser *parser, int semicolon)
+{
+    Token *name = identifier(parser);
+    if (!name)
+    {
+        return NULL;
+    }
+
+    int indexed = at(parser, "[");
+
+    Node *result = node(parser, indexed ? "arrayAssign" : "assign", name->text, name->length);
+    if (indexed)
+    {
+        parser->position++;
+
+        add_child(result, expression(parser));
+        if (!consume(parser, "]"))
+        {
+            return NULL;
+        }
+    }
+
+    if (!consume(parser, "="))
+    {
+        return NULL;
+    }
+
+    add_child(result, expression(parser));
+    if (semicolon && !consume(parser, ";"))
+    {
+        return NULL;
+    }
+
+    return result;
+}
+
+static Node *while_statement(Parser *parser)
+{
+    parser->position++;
+
+    Node *result = node(parser, "while", NULL, 0);
+    if (!consume(parser, "("))
+    {
+        goto invalid;
+    }
+
+    add_child(result, expression(parser));
+    if (!consume(parser, ")") || !at(parser, "{"))
+    {
+        goto invalid;
+    }
+
+    parser->position++;
+
+    Node *body = node(parser, "block", NULL, 0);
+    while (parser->error == PARSE_OK && !at(parser, "}"))
+    {
+        if (peek(parser, 0)->kind == TOKEN_EOF)
+        {
+            goto invalid;
+        }
+
+        add_child(body, statement(parser));
+    }
+
+    if (parser->error != PARSE_OK)
+    {
+        return NULL;
+    }
+
+    parser->position++;
+    add_child(result, body);
+
+    return result;
+
+invalid:
+    if (parser->error == PARSE_OK || parser->error == PARSE_SYNTAX)
+    {
+        parser->error = PARSE_WHILE;
+    }
+
+    return NULL;
+}
+
+static Node *statement_inner(Parser *parser)
+{
+    if (parser->error != PARSE_OK)
+    {
+        return NULL;
+    }
+
+    if (at(parser, "return") && !token_is(peek(parser, 1), "="))
+    {
+        return return_statement(parser);
+    }
+
+    if (at(parser, "let") || at(parser, "int") || at(parser, "string") || at(parser, "double"))
+    {
+        return declaration(parser);
+    }
+
+    if (at(parser, "Array") && token_is(peek(parser, 1), "<"))
+    {
+        return array_declaration(parser);
+    }
+
+    if (at(parser, "print"))
+    {
+        parser->position++;
+
+        Node *result = node(parser, "print", NULL, 0);
+        if (!consume(parser, "("))
+        {
+            return NULL;
+        }
+
+        add_child(result, expression(parser));
+        if (!consume(parser, ")") || !consume(parser, ";"))
+        {
+            return NULL;
+        }
+
+        return result;
+    }
+
+    if (at(parser, "if"))
+    {
+        parser->position++;
+
+        Node *result = node(parser, "if", NULL, 0);
+        if (!consume(parser, "("))
+        {
+            return NULL;
+        }
+
+        add_child(result, expression(parser));
+        if (!consume(parser, ")"))
+        {
+            return NULL;
+        }
+
+        add_child(result, block(parser));
+        if (at(parser, "else"))
+        {
+            parser->position++;
+            add_child(result, block(parser));
+        }
+        else
+        {
+            add_child(result, node(parser, "block", NULL, 0));
+        }
+
+        return result;
+    }
+
+    if (at(parser, "while") && !token_is(peek(parser, 1), "="))
+    {
+        return while_statement(parser);
+    }
+
+    if (at(parser, "for"))
+    {
+        parser->position++;
+
+        Node *result = node(parser, "for", NULL, 0);
+        if (!consume(parser, "("))
+        {
+            return NULL;
+        }
+
+        if (at(parser, "Array") && token_is(peek(parser, 1), "<"))
+        {
+            add_child(result, array_declaration(parser));
+        }
+        else
+        {
+            add_child(result, declaration(parser));
+        }
+
+        add_child(result, expression(parser));
+        if (!consume(parser, ";"))
+        {
+            return NULL;
+        }
+
+        add_child(result, assignment(parser, 0));
+        if (!consume(parser, ")"))
+        {
+            return NULL;
+        }
+
+        add_child(result, block(parser));
+
+        return result;
+    }
+
+    return assignment(parser, 1);
+}
+
+static Node *statement(Parser *parser)
+{
+    if (!parser_enter_nesting(parser))
+    {
+        return NULL;
+    }
+
+    Node *result = statement_inner(parser);
+    parser->depth--;
+
+    return result;
+}
+
+Node *parser_program(Parser *parser)
+{
+    Node *result = node(parser, "program", NULL, 0);
+    while (parser->error == PARSE_OK && at(parser, "import"))
+    {
+        parser->position++;
+
+        Token *module = peek(parser, 0);
+        if (module->kind != TOKEN_STRING)
+        {
+            parser->error = PARSE_SYNTAX;
+            return NULL;
+        }
+
+        parser->position++;
+
+        add_child(result, node(parser, "import", module->value, module->value_length));
+        if (at(parser, ";"))
+        {
+            parser->position++;
+        }
+    }
+
+    while (parser->error == PARSE_OK && peek(parser, 0)->kind != TOKEN_EOF)
+    {
+        add_child(result, statement(parser));
+    }
+
+    return result;
+}
+
