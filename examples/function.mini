@@ -1,5 +1,6 @@
-func add(int: l, int: r) -> int {
-    return l + r;
-}
+let add = func (int: a, int: b) -> int {
+    return a + b;
+};
 
-print(add(1, 2));
+print(add(2, 3));
+print(add(0, 3));

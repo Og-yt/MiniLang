@@ -97,21 +97,25 @@ void gen(NODE *node)
 
 int main(int argc, char **argv)
 {
-    if (argc == 2 && strcmp(argv[1], "--parse") == 0)
+    if (argc == 2 && (strcmp(argv[1], "--parse") == 0 || strcmp(argv[1], "--strlen") == 0 ||
+                      strcmp(argv[1], "--run") == 0))
     {
 #ifdef _WIN32
-        if (_setmode(_fileno(stdin), _O_BINARY) == -1 ||
-            _setmode(_fileno(stdout), _O_BINARY) == -1)
+        if (_setmode(_fileno(stdin), _O_BINARY) == -1 || _setmode(_fileno(stdout), _O_BINARY) == -1)
         {
             fputs("Error: could not configure binary streams\n", stderr);
             return 1;
         }
 #endif
-        return parse_minilang(stdin, stdout, stderr);
+        if (strcmp(argv[1], "--parse") == 0)
+            return parse_minilang(stdin, stdout, stderr);
+        if (strcmp(argv[1], "--run") == 0)
+            return run_minilang(stdin, stdout, stderr);
+        return minilang_strlen_stream(stdin, stdout, stderr);
     }
     if (argc != 1)
     {
-        fprintf(stderr, "Usage: %s [--parse]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--parse|--strlen|--run]\n", argv[0]);
         return 1;
     }
 

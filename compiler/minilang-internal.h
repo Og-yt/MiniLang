@@ -2,6 +2,7 @@
 #define MINILANG_INTERNAL_H
 
 #include <stddef.h>
+#include <stdio.h>
 
 typedef enum
 {
@@ -35,7 +36,7 @@ typedef struct Allocation
 
 typedef enum
 {
-    PARSE_OK, PARSE_SYNTAX, PARSE_WHILE, PARSE_MEMORY, PARSE_DEPTH
+    PARSE_OK, PARSE_SYNTAX, PARSE_WHILE, PARSE_MEMORY, PARSE_DEPTH, PARSE_MEMORY_LIMIT
 } ParseError;
 
 typedef struct
@@ -46,6 +47,8 @@ typedef struct
     size_t position;
     size_t depth;
     size_t function_depth;
+    size_t memory_used;
+    size_t memory_limit;
     Allocation *allocations;
     ParseError error;
 } Parser;
@@ -63,5 +66,6 @@ Node *block(Parser *parser);
 Node *function_expression(Parser *parser);
 Node *function_call(Parser *parser, const Token *name);
 Node *return_statement(Parser *parser);
+int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory_limit);
 
 #endif

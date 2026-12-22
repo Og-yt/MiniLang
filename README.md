@@ -1,14 +1,28 @@
 # MiniLang
 
 MiniLang is a small programming language with an Electron editor and a
-TypeScript interpreter.
+C interpreter.
 
-Install Node.js, then run:
+Install Node.js and Clang, then run:
 
 ```powershell
 npm install
 npm start
 ```
+
+The build compiles the C executable into `node_modules\.cache\minilang`.
+Set `CC` to the compiler executable if it is not named `clang`. The editor
+starts the C executable once per program. The executable must remain available
+when running the editor or interpreter. `strlen` counts UTF-8 bytes up to the
+first zero byte.
+
+Editor execution limits each program to 30 seconds, 16 MiB of UTF-8 source,
+1 MiB of formatted output, and 128 MiB of managed C memory (source buffer,
+parser allocations and runtime values). Runtime integers are signed 64-bit;
+out-of-range values and arithmetic overflow are errors. Runtime expression
+and statement nesting is limited to 256. These limits and the
+separate process are not an OS sandbox, and the memory limit does not cover
+the operating system, C library, or Electron process.
 
 ## C parser
 
@@ -16,7 +30,7 @@ The C parser reads UTF-8 MiniLang source from standard input and writes a JSON
 AST. Build and run it on Windows with Clang:
 
 ```powershell
-clang -std=c11 -Wall -Wextra compiler\codegen.c compiler\minilang.c compiler\mini-function.c -o compiler\codegen.exe
+clang -std=c11 -Wall -Wextra compiler\codegen.c compiler\minilang.c compiler\mini-function.c compiler\runtime.c compiler\string\minilang-string.c -o compiler\codegen.exe
 cmd /c "compiler\codegen.exe --parse < examples\factorial.mini"
 node test\parser.cjs compiler\codegen.exe
 ```
@@ -43,8 +57,9 @@ Unicode identifier tables are generated using the Unicode version recorded in
 `node compiler\generate-unicode.cjs` when changing the supported Unicode version.
 
 Without `--parse`, the existing JSON-expression-to-assembly mode is unchanged.
-The new AST format is not yet connected to that generator, and this parser does
-not generate machine code or an executable.
+The AST format is not connected to that generator. The separate `--run` mode
+interprets MiniLang and emits a JSON value stream for the editor; invoking it
+directly does not apply the editor's 30-second timeout.
 
 Open or edit a MiniLang program and use **実行** or F5 to run the current text.
 Use **保存** or Ctrl+S to save. The output panel displays program output and errors.

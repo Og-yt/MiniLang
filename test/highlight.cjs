@@ -36,9 +36,14 @@ app.on("browser-window-created", (_event, win) => {
                 run.click();
                 while (run.disabled) await new Promise(resolve => setTimeout(resolve, 50));
                 const execution = output.textContent;
+                editor.value = 'import "String"; print(strlen("あ"));';
+                editor.dispatchEvent(new Event("input", { bubbles: true }));
+                run.click();
+                while (run.disabled) await new Promise(resolve => setTimeout(resolve, 50));
+                const nativeExecution = output.textContent;
                 editor.value = "";
                 editor.dispatchEvent(new Event("input", { bubbles: true }));
-                return {source, original, tokens, hasHtml, incomplete, functionTokens, scroll, execution};
+                return {source, original, tokens, hasHtml, incomplete, functionTokens, scroll, execution, nativeExecution};
             })()`, true);
             assert.equal(result.original, result.source + "\n");
             assert(result.tokens.some(([kind, text]) => kind === "token-keyword" && text === "let"));
@@ -56,6 +61,7 @@ app.on("browser-window-created", (_event, win) => {
             assert.deepEqual([result.scroll[1], result.scroll[3]], [result.scroll[0], result.scroll[2]]);
             assert.equal(result.scroll[4], result.scroll[0]);
             assert.match(result.execution, /42/);
+            assert.equal(result.nativeExecution, "3\n");
             console.log("Syntax highlighting and editor integration passed.");
             app.exit(0);
         } catch (error) {

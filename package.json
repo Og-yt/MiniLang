@@ -4,9 +4,9 @@
   "description": "",
   "main": "main.js",
   "scripts": {
-    "build": "tsc",
+    "build": "node compiler\\build.cjs && tsc",
     "start": "npm run build && electron .",
-    "test": "npm run build && node test\\interpreter.cjs && electron test\\highlight.cjs"
+    "test": "npm run build && node test\\interpreter.cjs && node test\\parser.cjs node_modules\\.cache\\minilang\\codegen.exe && electron test\\highlight.cjs"
   },
   "keywords": [],
   "author": "",

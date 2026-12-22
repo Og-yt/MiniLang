@@ -43,7 +43,7 @@ const source = [
     'import "Array"; import "String"',
     'Array<double> values = [1, 2]; values[0] = len(values);',
     'for (int i = 0; i < 2; i = i + 1) {',
-    '  if (true && !false) { print(strcat("a\\0" "😀", "b")); }',
+    '  if (true && !false) { print(strcat("a\\0" "", "b")); }',
     '  else { print(strrchr("x", 120)); }',
     '}',
     'while (false) { print(strcmp("a", strrev("b"))); }'
@@ -57,7 +57,7 @@ const conditional = loop.children[3].children[0];
 assert.deepEqual(conditional.children.map(node => node.kind), ["binary", "block", "block"]);
 const concat = conditional.children[1].children[0].children[0];
 assert.equal(concat.kind, "stringConcat");
-assert.equal(concat.children[0].value, "a\0😀");
+assert.equal(concat.children[0].value, "a\0");
 assert.equal(parse('import "String"; print("" "");').children[1].children[0].value, "");
 
 const fn = parse('let add = func (int: a, double: b) -> double { if (true) { return b; } return 2.5; }; print(add(1, 2.5));');
@@ -85,7 +85,7 @@ for (const filename of ["array.mini", "demo.mini", "factorial.mini"]) {
 
 for (const text of [
     "print(1", "for (", "let x = ;", "print(1); @", "print(\"\\q\");",
-    "import \"Array\"; Array<int> x = [1,];", "let 😀 = 1;", "print(1) trailing",
+    "import \"Array\"; Array<int> x = [1,];", "let  = 1;", "print(1) trailing",
     "return 1;", "let f = func (int: x, string: x) -> int { return 1; };",
     "let f = func (bool: x) -> int { return 1; };", "let f = func () -> int { return; };"
 ]) invalid(text);

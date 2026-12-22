@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const childProcess = require("node:child_process");
 const { formatOutput, runSource } = require("../interpreter.js");
 
 function expectOutput(source, expected) {
@@ -37,6 +38,55 @@ expectOutput(
     'import "String"; print(strlen("あ😀")); print(strcmp("a\\0x", "a\\0y")); print(strcat("a\\0", "b")); print(strrchr("banana", 97));',
     "7\n0\na\0b\n5\n"
 );
+expectOutput(
+    'import "String"; print(strlen("")); print(strlen("\\0ignored")); print(strlen("\\r\\nあ"));',
+    "0\n0\n5\n"
+);
+expectOutput(
+    'import "String"; print(strlen("before\\0' + "x".repeat(100000) + '"));',
+    "6\n"
+);
+expectOutput(
+    'import "String"; print(strlen("' + "x".repeat(4096) + '\\0tail"));',
+    "4096\n"
+);
+{
+    const original = childProcess.spawnSync;
+    try {
+        childProcess.spawnSync = () => ({ error: new Error("native executable unavailable") });
+        expectError(
+            'import "String"; print(strlen("x"));',
+            "Error: could not run native runtime: native executable unavailable"
+        );
+        childProcess.spawnSync = () => ({ status: 0, stdout: "not a length\n", stderr: "" });
+        expectError(
+            'import "String"; print(strlen("x"));',
+            "Error: invalid native runtime output"
+        );
+        childProcess.spawnSync = () => ({ status: 0, stdout: '[["int","9223372036854775808"]]', stderr: "" });
+        expectError(
+            "print(1);",
+            "Error: invalid native runtime output"
+        );
+        childProcess.spawnSync = () => ({ status: 1, stdout: "", stderr: "native failure\n" });
+        expectError(
+            'import "String"; print(strlen("x"));',
+            "native failure"
+        );
+        childProcess.spawnSync = () => ({ error: Object.assign(new Error("timed out"), { code: "ETIMEDOUT" }) });
+        expectError(
+            "print(1);",
+            "Runtime error: execution exceeded 30 seconds"
+        );
+        childProcess.spawnSync = () => ({ error: Object.assign(new Error("buffer full"), { code: "ENOBUFS" }) });
+        expectError(
+            "print(1);",
+            "Runtime error: output exceeds 1 MiB limit"
+        );
+    } finally {
+        childProcess.spawnSync = original;
+    }
+}
 expectOutput(
     'import "String"; print(strrev("a😀b"));',
     "b😀a\n"
@@ -144,6 +194,34 @@ expectError(
 expectError(
     "while (true { print(1); }",
     "Syntax error: invalid while statement"
+);
+expectOutput("print(9223372036854775807); print(-9223372036854775808);", "9223372036854775807\n-9223372036854775808\n");
+expectError("print(9223372036854775808);", "Runtime error: integer overflow");
+expectError("print(9223372036854775807 + 1);", "Runtime error: integer overflow");
+expectError("print(-9223372036854775808 / -1);", "Runtime error: integer overflow");
+expectError("print(-9223372036854775808 - 1);", "Runtime error: integer overflow");
+expectError('if (false) { print(' + "9".repeat(400) + '.0); }',
+    "Syntax error: could not parse the program");
+expectError(null, "Error: source must be a string");
+expectOutput(" ".repeat(16 * 1024 * 1024), "");
+expectError(" ".repeat(16 * 1024 * 1024 + 1), "Error: source exceeds 16 MiB limit");
+expectOutput('import "String"; print("' + "x".repeat(1024 * 1024 - 1) + '");',
+    "x".repeat(1024 * 1024 - 1) + "\n");
+expectError('import "String"; print("' + "x".repeat(1024 * 1024) + '");',
+    "Runtime error: output exceeds 1 MiB limit");
+expectError('import "String"; let s = "x"; for (let i = 0; i < 30; i = i + 1) { s = strcat(s, s); }',
+    "Error: memory limit exceeded");
+expectOutput('import "String"; let s = "x"; for (let i = 0; i < 26; i = i + 1) { s = strcat(s, s); } print(strlen(s));',
+    "67108864\n");
+expectOutput('import "String"; let s = "x"; for (let i = 0; i < 10000; i = i + 1) { s = strcat("a", "b"); } print(s);',
+    "ab\n");
+expectOutput(
+    'let a = func () -> int { return 1; }; let b = a; print(a == b); a = func () -> int { return 1; }; print(a == b);',
+    "True\nFalse\n"
+);
+expectOutput(
+    'import "String"; print(strrchr("a😀😀z", 128512)); print(strrev("a😀\\0b"));',
+    "5\nb\0😀a\n"
 );
 
 console.log("MiniLang interpreter tests passed.");

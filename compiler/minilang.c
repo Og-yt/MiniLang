@@ -1,9 +1,48 @@
 #include "minilang.h"
 #include "minilang-internal.h"
 
+#include "string/minilang-string.h"
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+int minilang_strlen_stream(FILE *input, FILE *output, FILE *errors)
+{
+    unsigned char buffer[4096];
+    size_t length = 0;
+    int terminated = 0;
+    size_t count;
+    while ((count = fread(buffer, 1, sizeof(buffer), input)) != 0)
+    {
+        if (!terminated)
+        {
+            const unsigned char *nul = memchr(buffer, '\0', count);
+            size_t part = nul ? (size_t)(nul - buffer) : count;
+            if (part > SIZE_MAX - length)
+            {
+                fputs("Error: string is too long\n", errors);
+                return 1;
+            }
+            length += part;
+            terminated = nul != NULL;
+        }
+    }
+
+    if (ferror(input))
+    {
+        fputs("Error: could not read string\n", errors);
+        return 1;
+    }
+
+    if (fprintf(output, "%zu\n", length) < 0 || fflush(output) == EOF)
+    {
+        fputs("Error: could not write string length\n", errors);
+        return 1;
+    }
+
+    return 0;
+}
 
 typedef struct
 {
@@ -37,8 +76,14 @@ static void *allocate(Parser *parser, size_t size)
         parser->error = PARSE_MEMORY;
         return NULL;
     }
+    size_t total = sizeof(Allocation) + size;
+    if (total > parser->memory_limit - parser->memory_used)
+    {
+        parser->error = PARSE_MEMORY_LIMIT;
+        return NULL;
+    }
 
-    Allocation *allocation = malloc(sizeof(*allocation) + size);
+    Allocation *allocation = malloc(total);
     if (!allocation)
     {
         parser->error = PARSE_MEMORY;
@@ -47,6 +92,7 @@ static void *allocate(Parser *parser, size_t size)
 
     allocation->next = parser->allocations;
     parser->allocations = allocation;
+    parser->memory_used += total;
 
     return allocation + 1;
 }
@@ -173,6 +219,12 @@ static int push_token(Parser *parser, Token token)
             parser->error = PARSE_MEMORY;
             return 0;
         }
+        size_t growth = (capacity - parser->capacity) * sizeof(Token);
+        if (growth > parser->memory_limit - parser->memory_used)
+        {
+            parser->error = PARSE_MEMORY_LIMIT;
+            return 0;
+        }
 
         Token *tokens = realloc(parser->tokens, capacity * sizeof(Token));
         if (!tokens)
@@ -183,6 +235,7 @@ static int push_token(Parser *parser, Token token)
 
         parser->tokens = tokens;
         parser->capacity = capacity;
+        parser->memory_used += growth;
     }
 
     parser->tokens[parser->count++] = token;
@@ -1151,7 +1204,7 @@ static void print_node(FILE *output, const Node *value)
     }
 }
 
-int parse_minilang(FILE *input, FILE *output, FILE *errors)
+static int process_minilang(FILE *input, FILE *output, FILE *errors, int execute)
 {
     size_t length = 0, capacity = 4096;
     char *source = malloc(capacity);
@@ -1164,6 +1217,17 @@ int parse_minilang(FILE *input, FILE *output, FILE *errors)
 
     for (;;)
     {
+        if (execute && length == 16u * 1024u * 1024u)
+        {
+            int next = fgetc(input);
+            if (next != EOF)
+            {
+                free(source);
+                fputs("Error: source exceeds 16 MiB limit\n", errors);
+                return 1;
+            }
+            break;
+        }
         if (length == capacity)
         {
             if (capacity > SIZE_MAX / 2)
@@ -1187,7 +1251,10 @@ int parse_minilang(FILE *input, FILE *output, FILE *errors)
             source = grown;
         }
 
-        size_t read = fread(source + length, 1, capacity - length, input);
+        size_t available = capacity - length;
+        if (execute && available > 16u * 1024u * 1024u - length)
+            available = 16u * 1024u * 1024u - length;
+        size_t read = fread(source + length, 1, available, input);
 
         length += read;
         if (read == 0)
@@ -1204,7 +1271,8 @@ int parse_minilang(FILE *input, FILE *output, FILE *errors)
         return 1;
     }
 
-    Parser parser = {0};
+    Parser parser = {.memory_used = capacity,
+                     .memory_limit = execute ? 128u * 1024u * 1024u : SIZE_MAX};
 
     Node *root = NULL;
     if (tokenize(&parser, source, length))
@@ -1215,18 +1283,25 @@ int parse_minilang(FILE *input, FILE *output, FILE *errors)
     int status = 0;
     if (parser.error == PARSE_OK && root)
     {
-        print_node(output, root);
-
-        fputc('\n', output);
-        if (fflush(output) == EOF || ferror(output))
+        if (execute)
         {
-            fputs("Error: could not write AST\n", errors);
-            status = 1;
+            status = execute_minilang(root, output, errors, parser.memory_limit - parser.memory_used);
+        }
+        else
+        {
+            print_node(output, root);
+            fputc('\n', output);
+            if (fflush(output) == EOF || ferror(output))
+            {
+                fputs("Error: could not write AST\n", errors);
+                status = 1;
+            }
         }
     }
     else
     {
-        const char *message = parser.error == PARSE_MEMORY  ? "Error: out of memory\n"
+        const char *message = parser.error == PARSE_MEMORY_LIMIT ? "Error: memory limit exceeded\n"
+                              : parser.error == PARSE_MEMORY  ? "Error: out of memory\n"
                               : parser.error == PARSE_DEPTH ? "Error: source nesting is too deep\n"
                               : parser.error == PARSE_WHILE
                                   ? "Syntax error: invalid while statement\n"
@@ -1239,4 +1314,14 @@ int parse_minilang(FILE *input, FILE *output, FILE *errors)
     free(source);
 
     return status;
+}
+
+int parse_minilang(FILE *input, FILE *output, FILE *errors)
+{
+    return process_minilang(input, output, errors, 0);
+}
+
+int run_minilang(FILE *input, FILE *output, FILE *errors)
+{
+    return process_minilang(input, output, errors, 1);
 }
