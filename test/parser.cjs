@@ -60,6 +60,17 @@ assert.equal(concat.kind, "stringConcat");
 assert.equal(concat.children[0].value, "a\0😀");
 assert.equal(parse('import "String"; print("" "");').children[1].children[0].value, "");
 
+const fn = parse('let add = func (int: a, double: b) -> double { if (true) { return b; } return 2.5; }; print(add(1, 2.5));');
+const definition = fn.children[0].children[0];
+assert.equal(definition.kind, "function");
+assert.deepEqual(definition.children.map(child => child.kind), ["parameters", "type", "block"]);
+assert.deepEqual(definition.children[0].children.map(parameter => [parameter.value, parameter.children[0].value]),
+    [["a", "int"], ["b", "double"]]);
+assert.equal(definition.children[1].value, "double");
+assert.equal(definition.children[2].children[1].children[0].kind, "double");
+assert.equal(fn.children[1].children[0].kind, "call");
+assert.equal(fn.children[1].children[0].value, "add");
+
 const unicode = parse("\ufefflet 変数𞥑 = 7; print(変数𞥑);");
 assert.equal(unicode.children[0].value, "変数𞥑");
 assert.equal(unicode.children[1].children[0].value, "変数𞥑");
@@ -74,7 +85,9 @@ for (const filename of ["array.mini", "demo.mini", "factorial.mini"]) {
 
 for (const text of [
     "print(1", "for (", "let x = ;", "print(1); @", "print(\"\\q\");",
-    "import \"Array\"; Array<int> x = [1,];", "let 😀 = 1;", "print(1) trailing"
+    "import \"Array\"; Array<int> x = [1,];", "let 😀 = 1;", "print(1) trailing",
+    "return 1;", "let f = func (int: x, string: x) -> int { return 1; };",
+    "let f = func (bool: x) -> int { return 1; };", "let f = func () -> int { return; };"
 ]) invalid(text);
 invalid(Buffer.from([0x70, 0x72, 0x69, 0x6e, 0x74, 0x28, 0xff, 0x29, 0x3b]));
 invalid("while (true { print(1); }", "Syntax error: invalid while statement\n");

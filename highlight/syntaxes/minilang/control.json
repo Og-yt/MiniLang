@@ -1,0 +1,8 @@
+{
+    "patterns": [
+        {
+            "name": "keyword.control.mini",
+            "match": "(?<![\\p{L}\\p{N}_])(if|else|while|for|switch|import)(?![\\p{L}\\p{N}_])"
+        }
+    ]
+}

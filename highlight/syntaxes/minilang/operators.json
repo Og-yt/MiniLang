@@ -1,0 +1,8 @@
+{
+    "patterns": [
+        {
+            "name": "keyword.operator.mini",
+            "match": "->|==|!=|<=|>=|&&|\\|\\||[+\\-*/=<>!]"
+        }
+    ]
+}

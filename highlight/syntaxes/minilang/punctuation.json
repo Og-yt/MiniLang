@@ -1,0 +1,16 @@
+{
+    "patterns": [
+        {
+            "name": "punctuation.section.parens.mini",
+            "match": "[()]"
+        },
+        {
+            "name": "punctuation.section.brackets.mini",
+            "match": "[\\[\\]]"
+        },
+        {
+            "name": "punctuation.section.braces.mini",
+            "match": "[{}]"
+        }
+    ]
+}

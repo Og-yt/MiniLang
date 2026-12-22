@@ -1,0 +1,8 @@
+{
+    "patterns": [
+        {
+            "name": "variable.other.mini",
+            "match": "(?<![\\p{L}\\p{N}_])[\\p{L}_][\\p{L}\\p{N}_]*"
+        }
+    ]
+}

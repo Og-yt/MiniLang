@@ -1,4 +1,5 @@
 #include "minilang.h"
+#include "minilang-internal.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -12,69 +13,19 @@ typedef struct
 
 #include "unicode_categories.h"
 
-typedef enum
-{
-    TOKEN_IDENTIFIER,
-    TOKEN_INTEGER,
-    TOKEN_STRING,
-    TOKEN_SYMBOL,
-    TOKEN_EOF
-} TokenKind;
-
-typedef struct
-{
-    TokenKind kind;
-    const char *text;
-    size_t length;
-    const char *value;
-    size_t value_length;
-} Token;
-
-typedef struct Node
-{
-    const char *kind;
-    const char *value;
-    size_t value_length;
-    struct Node *first;
-    struct Node *last;
-    struct Node *next;
-    struct Node *parent;
-} Node;
-
-typedef struct Allocation
-{
-    struct Allocation *next;
-} Allocation;
-
-typedef enum
-{
-    PARSE_OK,
-    PARSE_SYNTAX,
-    PARSE_WHILE,
-    PARSE_MEMORY,
-    PARSE_DEPTH
-} ParseError;
-
-typedef struct
-{
-    Token *tokens;
-    size_t count;
-    size_t capacity;
-    size_t position;
-    size_t depth;
-    Allocation *allocations;
-    ParseError error;
-} Parser;
-
 static int enter_nesting(Parser *parser)
 {
     if (parser->error != PARSE_OK)
+    {
         return 0;
+    }
+
     if (parser->depth >= 256)
     {
         parser->error = PARSE_DEPTH;
         return 0;
     }
+
     parser->depth++;
     return 1;
 }
@@ -86,14 +37,17 @@ static void *allocate(Parser *parser, size_t size)
         parser->error = PARSE_MEMORY;
         return NULL;
     }
+
     Allocation *allocation = malloc(sizeof(*allocation) + size);
     if (!allocation)
     {
         parser->error = PARSE_MEMORY;
         return NULL;
     }
+
     allocation->next = parser->allocations;
     parser->allocations = allocation;
+
     return allocation + 1;
 }
 
@@ -104,6 +58,7 @@ static void destroy_parser(Parser *parser)
     {
         Allocation *next = parser->allocations->next;
         free(parser->allocations);
+
         parser->allocations = next;
     }
 }
@@ -115,25 +70,30 @@ static int in_ranges(uint32_t codepoint, const UnicodeRange *ranges, size_t coun
     {
         size_t mid = low + (high - low) / 2;
         if (codepoint < ranges[mid].first)
+        {
             high = mid;
+        }
         else if (codepoint > ranges[mid].last)
+        {
             low = mid + 1;
+        }
         else
+        {
             return 1;
+        }
     }
+
     return 0;
 }
 
 static int is_letter(uint32_t codepoint)
 {
-    return in_ranges(codepoint, unicode_letters,
-                     sizeof(unicode_letters) / sizeof(unicode_letters[0]));
+    return in_ranges(codepoint, unicode_letters, sizeof(unicode_letters) / sizeof(unicode_letters[0]));
 }
 
 static int is_number(uint32_t codepoint)
 {
-    return in_ranges(codepoint, unicode_numbers,
-                     sizeof(unicode_numbers) / sizeof(unicode_numbers[0]));
+    return in_ranges(codepoint, unicode_numbers, sizeof(unicode_numbers) / sizeof(unicode_numbers[0]));
 }
 
 static int is_space(uint32_t c)
@@ -147,12 +107,16 @@ static size_t decode_utf8(const char *text, size_t length, uint32_t *codepoint)
 {
     const unsigned char *s = (const unsigned char *)text;
     if (!length)
+    {
         return 0;
+    }
+
     if (s[0] < 0x80)
     {
         *codepoint = s[0];
         return 1;
     }
+
     size_t count;
     uint32_t value;
     if (s[0] >= 0xc2 && s[0] <= 0xdf)
@@ -171,19 +135,31 @@ static size_t decode_utf8(const char *text, size_t length, uint32_t *codepoint)
         value = s[0] & 0x07;
     }
     else
+    {
         return 0;
+    }
+
     if (length < count)
+    {
         return 0;
+    }
+
     for (size_t i = 1; i < count; i++)
     {
         if ((s[i] & 0xc0) != 0x80)
+        {
             return 0;
+        }
+
         value = (value << 6) | (s[i] & 0x3f);
     }
-    if ((count == 3 && value < 0x800) || (count == 4 && value < 0x10000) ||
-        (value >= 0xd800 && value <= 0xdfff) || value > 0x10ffff)
+    if ((count == 3 && value < 0x800) || (count == 4 && value < 0x10000) || (value >= 0xd800 && value <= 0xdfff) || value > 0x10ffff)
+    {
         return 0;
+    }
+
     *codepoint = value;
+
     return count;
 }
 
@@ -197,15 +173,18 @@ static int push_token(Parser *parser, Token token)
             parser->error = PARSE_MEMORY;
             return 0;
         }
+
         Token *tokens = realloc(parser->tokens, capacity * sizeof(Token));
         if (!tokens)
         {
             parser->error = PARSE_MEMORY;
             return 0;
         }
+
         parser->tokens = tokens;
         parser->capacity = capacity;
     }
+
     parser->tokens[parser->count++] = token;
     return 1;
 }
@@ -218,12 +197,16 @@ static int tokenize(Parser *parser, const char *source, size_t length)
         uint32_t c;
         size_t width = decode_utf8(source + pos, length - pos, &c);
         if (!width)
+        {
             goto syntax;
+        }
+
         if (is_space(c))
         {
             pos += width;
             continue;
         }
+
         size_t start = pos;
         Token token = {0};
         if (c == '_' || is_letter(c))
@@ -233,19 +216,38 @@ static int tokenize(Parser *parser, const char *source, size_t length)
             {
                 width = decode_utf8(source + pos, length - pos, &c);
                 if (!width)
+                {
                     goto syntax;
+                }
+
                 if (c != '_' && !is_letter(c) && !is_number(c))
+                {
                     break;
+                }
+
                 pos += width;
             }
+
             token.kind = TOKEN_IDENTIFIER;
         }
         else if (c >= '0' && c <= '9')
         {
             do
+            {
                 pos++;
-            while (pos < length && source[pos] >= '0' && source[pos] <= '9');
+            } while (pos < length && source[pos] >= '0' && source[pos] <= '9');
+
             token.kind = TOKEN_INTEGER;
+            if (pos + 1 < length && source[pos] == '.' && source[pos + 1] >= '0' && source[pos + 1] <= '9')
+            {
+                pos++;
+                do
+                {
+                    pos++;
+                } while (pos < length && source[pos] >= '0' && source[pos] <= '9');
+
+                token.kind = TOKEN_DOUBLE;
+            }
         }
         else if (c == '"')
         {
@@ -256,17 +258,23 @@ static int tokenize(Parser *parser, const char *source, size_t length)
             {
                 width = decode_utf8(source + scan, length - scan, &c);
                 if (!width || c == '\n' || c == '\r')
+                {
                     goto syntax;
+                }
+
                 if (c == '"')
                 {
                     closed = 1;
                     break;
                 }
+
                 if (c == '\\')
                 {
-                    if (++scan >= length || !strchr("\"\\nrt0", source[scan]) ||
-                        source[scan] == '\0')
+                    if (++scan >= length || !strchr("\"\\nrt0", source[scan]) || source[scan] == '\0')
+                    {
                         goto syntax;
+                    }
+
                     scan++;
                     required++;
                 }
@@ -277,10 +285,16 @@ static int tokenize(Parser *parser, const char *source, size_t length)
                 }
             }
             if (!closed)
+            {
                 goto syntax;
+            }
+
             char *value = allocate(parser, required ? required : 1);
             if (!value)
+            {
                 return 0;
+            }
+
             size_t used = 0;
             while (pos < scan)
             {
@@ -319,18 +333,21 @@ static int tokenize(Parser *parser, const char *source, size_t length)
                     pos += width;
                 }
             }
+
             pos++;
+
             token.kind = TOKEN_STRING;
             token.value = value;
             token.value_length = used;
         }
         else
         {
-            const char *symbols = "+-*/=!<>(){}[],;";
+            const char *symbols = "+-*/=!<>(){}[],;:";
             if (pos + 1 < length &&
                 ((c == '=' && source[pos + 1] == '=') || (c == '!' && source[pos + 1] == '=') ||
                  (c == '<' && source[pos + 1] == '=') || (c == '>' && source[pos + 1] == '=') ||
-                 (c == '&' && source[pos + 1] == '&') || (c == '|' && source[pos + 1] == '|')))
+                 (c == '&' && source[pos + 1] == '&') || (c == '|' && source[pos + 1] == '|') ||
+                 (c == '-' && source[pos + 1] == '>')))
             {
                 pos += 2;
             }
@@ -339,69 +356,94 @@ static int tokenize(Parser *parser, const char *source, size_t length)
                 pos++;
             }
             else
+            {
                 goto syntax;
+            }
+
             token.kind = TOKEN_SYMBOL;
         }
+
         token.text = source + start;
         token.length = pos - start;
+
         if (!push_token(parser, token))
+        {
             return 0;
+        }
     }
+
     return push_token(parser, (Token){.kind = TOKEN_EOF, .text = source + length});
+
 syntax:
     parser->error = PARSE_SYNTAX;
     return 0;
 }
 
-static Token *peek(Parser *parser, size_t offset)
+Token *peek(Parser *parser, size_t offset)
 {
     if (parser->position >= parser->count)
+    {
         return &parser->tokens[parser->count - 1];
+    }
+
     size_t remaining = parser->count - 1 - parser->position;
     return &parser->tokens[parser->position + (offset < remaining ? offset : remaining)];
 }
 
-static int token_is(const Token *token, const char *text)
+int token_is(const Token *token, const char *text)
 {
     size_t length = strlen(text);
     return token->length == length && memcmp(token->text, text, length) == 0;
 }
 
-static int at(Parser *parser, const char *text)
+int at(Parser *parser, const char *text)
 {
     return token_is(peek(parser, 0), text);
 }
 
-static int consume(Parser *parser, const char *text)
+int consume(Parser *parser, const char *text)
 {
     if (parser->error != PARSE_OK)
+    {
         return 0;
+    }
+
     if (!at(parser, text))
     {
         if (parser->error == PARSE_OK)
+        {
             parser->error = PARSE_SYNTAX;
+        }
+
         return 0;
     }
+
     parser->position++;
     return 1;
 }
 
-static Token *identifier(Parser *parser)
+Token *identifier(Parser *parser)
 {
     if (parser->error != PARSE_OK)
+    {
         return NULL;
+    }
+
     Token *token = peek(parser, 0);
     if (token->kind != TOKEN_IDENTIFIER)
     {
         if (parser->error == PARSE_OK)
+        {
             parser->error = PARSE_SYNTAX;
+        }
+        
         return NULL;
     }
     parser->position++;
     return token;
 }
 
-static Node *node(Parser *parser, const char *kind, const char *value, size_t length)
+Node *node(Parser *parser, const char *kind, const char *value, size_t length)
 {
     if (parser->error != PARSE_OK)
         return NULL;
@@ -411,7 +453,7 @@ static Node *node(Parser *parser, const char *kind, const char *value, size_t le
     return result;
 }
 
-static void add_child(Node *parent, Node *child)
+void add_child(Node *parent, Node *child)
 {
     if (!parent || !child)
         return;
@@ -423,7 +465,7 @@ static void add_child(Node *parent, Node *child)
     child->parent = parent;
 }
 
-static Node *expression(Parser *parser);
+Node *expression(Parser *parser);
 static Node *statement(Parser *parser);
 
 static Node *atom(Parser *parser)
@@ -431,10 +473,10 @@ static Node *atom(Parser *parser)
     if (parser->error != PARSE_OK)
         return NULL;
     Token *token = peek(parser, 0);
-    if (token->kind == TOKEN_INTEGER)
+    if (token->kind == TOKEN_INTEGER || token->kind == TOKEN_DOUBLE)
     {
         parser->position++;
-        return node(parser, "integer", token->text, token->length);
+        return node(parser, token->kind == TOKEN_INTEGER ? "integer" : "double", token->text, token->length);
     }
     if (token->kind == TOKEN_STRING)
     {
@@ -469,6 +511,8 @@ static Node *atom(Parser *parser)
     }
     if (token->kind == TOKEN_IDENTIFIER)
     {
+        if (at(parser, "func") && token_is(peek(parser, 1), "("))
+            return function_expression(parser);
         parser->position++;
         const char *kind = NULL;
         int arguments = 0;
@@ -518,6 +562,8 @@ static Node *atom(Parser *parser)
                 return NULL;
             return result;
         }
+        if (at(parser, "("))
+            return function_call(parser, token);
         Node *variable = node(parser, "variable", token->text, token->length);
         if (!at(parser, "["))
             return variable;
@@ -598,7 +644,7 @@ static Node *binary(Parser *parser, int level)
     return left;
 }
 
-static Node *expression(Parser *parser)
+Node *expression(Parser *parser)
 {
     if (!enter_nesting(parser))
         return NULL;
@@ -607,7 +653,7 @@ static Node *expression(Parser *parser)
     return result;
 }
 
-static Node *block(Parser *parser)
+Node *block(Parser *parser)
 {
     if (!consume(parser, "{"))
         return NULL;
@@ -727,7 +773,9 @@ static Node *statement_inner(Parser *parser)
 {
     if (parser->error != PARSE_OK)
         return NULL;
-    if (at(parser, "let") || at(parser, "int") || at(parser, "string"))
+    if (at(parser, "return") && !token_is(peek(parser, 1), "="))
+        return return_statement(parser);
+    if (at(parser, "let") || at(parser, "int") || at(parser, "string") || at(parser, "double"))
         return declaration(parser);
     if (at(parser, "Array") && token_is(peek(parser, 1), "<"))
         return array_declaration(parser);

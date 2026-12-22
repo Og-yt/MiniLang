@@ -1,0 +1,8 @@
+{
+    "patterns": [
+        {
+            "name": "support.function.mini",
+            "match": "(?<![\\p{L}\\p{N}_])print(?![\\p{L}\\p{N}_])"
+        }
+    ]
+}

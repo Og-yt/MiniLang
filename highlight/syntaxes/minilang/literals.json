@@ -1,0 +1,16 @@
+{
+    "patterns": [
+        {
+            "name": "constant.language.boolean.mini",
+            "match": "(?<![\\p{L}\\p{N}_])(true|false)(?![\\p{L}\\p{N}_])"
+        },
+        {
+            "name": "constant.numeric.float.mini",
+            "match": "(?<![\\p{L}\\p{N}_])[0-9]+\\.[0-9]+(?![\\p{L}\\p{N}_])"
+        },
+        {
+            "name": "constant.numeric.integer.mini",
+            "match": "(?<![\\p{L}\\p{N}_])[0-9]+(?![\\p{L}\\p{N}_])"
+        }
+    ]
+}

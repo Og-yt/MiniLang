@@ -37,6 +37,9 @@ const electron_1 = require("electron");
 const node_fs_1 = require("node:fs");
 const path = __importStar(require("node:path"));
 const interpreter_1 = require("./interpreter");
+function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 function createWindow() {
     const win = new electron_1.BrowserWindow({
         width: 1200,
@@ -93,8 +96,29 @@ electron_1.ipcMain.handle("folder:list", async (_event, folder) => {
     }));
 });
 electron_1.ipcMain.handle("minilang:grammar", async () => {
-    const grammarPath = path.join(__dirname, "highlight", "syntaxes", "minilang", "mini.tmLanguage.json");
-    return JSON.parse(await node_fs_1.promises.readFile(grammarPath, "utf8"));
+    const grammarDirectory = path.join(__dirname, "highlight", "syntaxes", "minilang");
+    const grammarPath = path.join(grammarDirectory, "mini.tmLanguage.json");
+    const grammar = JSON.parse(await node_fs_1.promises.readFile(grammarPath, "utf8"));
+    const fragmentNames = [
+        "strings.json",
+        "declarations.json",
+        "control.json",
+        "types.json",
+        "functions.json",
+        "literals.json",
+        "operators.json",
+        "punctuation.json",
+        "identifiers.json"
+    ];
+    const patterns = [];
+    for (const fragmentName of fragmentNames) {
+        const fragment = JSON.parse(await node_fs_1.promises.readFile(path.join(grammarDirectory, fragmentName), "utf8"));
+        if (!isRecord(fragment) || !Array.isArray(fragment.patterns)) {
+            throw new Error(`Invalid MiniLang syntax fragment: ${fragmentName}`);
+        }
+        patterns.push(...fragment.patterns);
+    }
+    return { ...grammar, patterns };
 });
 electron_1.ipcMain.handle("minilang:run", async (_event, source) => {
     try {

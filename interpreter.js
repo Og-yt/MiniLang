@@ -17,8 +17,8 @@ function syntaxError() {
 function tokenize(source) {
     const tokens = [];
     let position = 0;
-    const operators = ["==", "!=", "<=", ">=", "&&", "||"];
-    const symbols = "+-*/=!<>(){}[],;";
+    const operators = ["==", "!=", "<=", ">=", "&&", "||", "->"];
+    const symbols = "+-*/=!<>(){}[],;:";
     while (position < source.length) {
         const character = String.fromCodePoint(source.codePointAt(position));
         if (/\s/u.test(character)) {
@@ -32,10 +32,10 @@ function tokenize(source) {
             position += identifier[0].length;
             continue;
         }
-        const integer = /^[0-9]+/.exec(rest);
-        if (integer) {
-            tokens.push({ kind: "integer", text: integer[0] });
-            position += integer[0].length;
+        const number = /^[0-9]+(?:\.[0-9]+)?/.exec(rest);
+        if (number) {
+            tokens.push({ kind: number[0].includes(".") ? "double" : "integer", text: number[0] });
+            position += number[0].length;
             continue;
         }
         if (character === "\"") {
@@ -106,6 +106,7 @@ function tokenize(source) {
 class Parser {
     tokens;
     position = 0;
+    functionDepth = 0;
     constructor(tokens) {
         this.tokens = tokens;
     }
@@ -145,7 +146,15 @@ class Parser {
         return token.text;
     }
     parseStatement() {
-        if (this.at("let") || this.at("int") || this.at("string"))
+        if (this.at("return") && this.peek(1).text !== "=") {
+            if (!this.functionDepth)
+                syntaxError();
+            this.position++;
+            const value = this.parseExpression();
+            this.expect(";");
+            return { kind: "return", value };
+        }
+        if (this.at("let") || this.at("int") || this.at("string") || this.at("double"))
             return this.parseDeclaration();
         if (this.at("Array") && this.peek(1).text === "<")
             return this.parseArrayDeclaration();
@@ -333,6 +342,13 @@ class Parser {
             this.position++;
             return { kind: "literal", value: { kind: "int", value: BigInt(token.text) } };
         }
+        if (token.kind === "double") {
+            this.position++;
+            const value = Number(token.text);
+            if (!Number.isFinite(value))
+                syntaxError();
+            return { kind: "literal", value: { kind: "double", value } };
+        }
         if (token.kind === "string") {
             this.position++;
             let value = token.value;
@@ -350,6 +366,8 @@ class Parser {
             return { kind: "literal", value: { kind: "bool", value: token.text === "true" } };
         }
         if (token.kind === "identifier") {
+            if (token.text === "func" && this.peek(1).text === "(")
+                return this.parseFunction();
             this.position++;
             if (["len", "strlen", "strrev"].includes(token.text)) {
                 this.expect("(");
@@ -373,6 +391,19 @@ class Parser {
                     return { kind: "stringConcat", left, right };
                 return { kind: "stringReverseCharacter", value: left, character: right };
             }
+            if (this.at("(")) {
+                this.position++;
+                const args = [];
+                if (!this.at(")")) {
+                    args.push(this.parseExpression());
+                    while (this.at(",")) {
+                        this.position++;
+                        args.push(this.parseExpression());
+                    }
+                }
+                this.expect(")");
+                return { kind: "call", name: token.text, arguments: args };
+            }
             const variable = { kind: "variable", name: token.text };
             if (!this.at("["))
                 return variable;
@@ -388,6 +419,37 @@ class Parser {
             return value;
         }
         return syntaxError();
+    }
+    parseFunctionType() {
+        const type = this.identifier();
+        if (type !== "int" && type !== "string" && type !== "double")
+            return syntaxError();
+        return type;
+    }
+    parseFunction() {
+        this.expect("func");
+        this.expect("(");
+        const parameters = [];
+        if (!this.at(")")) {
+            do {
+                const type = this.parseFunctionType();
+                this.expect(":");
+                const name = this.identifier();
+                if (parameters.some(parameter => parameter.name === name))
+                    syntaxError();
+                parameters.push({ type, name });
+                if (!this.at(","))
+                    break;
+                this.position++;
+            } while (true);
+        }
+        this.expect(")");
+        this.expect("->");
+        const returnType = this.parseFunctionType();
+        this.functionDepth++;
+        const body = this.parseBlock();
+        this.functionDepth--;
+        return { kind: "function", parameters, returnType, body };
     }
 }
 function expressionUsesArray(expression) {
@@ -405,6 +467,10 @@ function expressionUsesArray(expression) {
                     : expression.kind === "stringReverseCharacter"
                         ? expressionUsesArray(expression.value) || expressionUsesArray(expression.character)
                         : expression.kind === "stringReverse" && expressionUsesArray(expression.value);
+        case "function":
+            return expression.body.some(statementUsesArray);
+        case "call":
+            return expression.arguments.some(expressionUsesArray);
         case "index":
             return true;
         case "length":
@@ -419,6 +485,10 @@ function expressionUsesString(expression) {
     switch (expression.kind) {
         case "literal":
             return expression.value.kind === "string";
+        case "function":
+            return expression.body.some(statementUsesString);
+        case "call":
+            return expression.arguments.some(expressionUsesString);
         case "variable":
         case "length":
             return expression.kind === "length" && expressionUsesString(expression.value);
@@ -443,6 +513,7 @@ function statementUsesArray(statement) {
         case "declare":
         case "assign":
         case "print":
+        case "return":
             return expressionUsesArray(statement.value);
         case "arrayDeclare":
         case "arrayAssign":
@@ -462,6 +533,7 @@ function statementUsesString(statement) {
         case "declare":
         case "assign":
         case "print":
+        case "return":
             return expressionUsesString(statement.value);
         case "arrayDeclare":
             return statement.values.some(expressionUsesString);
@@ -487,13 +559,15 @@ function cString(value) {
 function equalValues(left, right) {
     if (left.kind !== right.kind)
         return false;
+    if (left.kind === "function" || right.kind === "function")
+        return left === right;
     if (left.kind === "array" && right.kind === "array") {
         return left.value.length === right.value.length &&
             left.value.every((item, index) => item === right.value[index]);
     }
     return left.value === right.value;
 }
-function evaluate(expression, variables) {
+function evaluate(expression, variables, output) {
     switch (expression.kind) {
         case "literal":
             return expression.value;
@@ -503,9 +577,37 @@ function evaluate(expression, variables) {
                 runtimeError(`undefined variable '${expression.name}'`);
             return value;
         }
+        case "function":
+            return { kind: "function", parameters: expression.parameters, returnType: expression.returnType, body: expression.body };
+        case "call": {
+            const fn = variables.get(expression.name);
+            if (fn === undefined)
+                runtimeError(`undefined variable '${expression.name}'`);
+            if (fn.kind !== "function")
+                runtimeError(`'${expression.name}' is not a function`);
+            if (expression.arguments.length !== fn.parameters.length) {
+                runtimeError(`function '${expression.name}' expects ${fn.parameters.length} arguments`);
+            }
+            const values = expression.arguments.map(argument => evaluate(argument, variables, output));
+            const local = new Map();
+            for (let i = 0; i < fn.parameters.length; i++) {
+                const parameter = fn.parameters[i];
+                if (values[i].kind !== parameter.type) {
+                    runtimeError(`argument '${parameter.name}' must be ${parameter.type}`);
+                }
+                local.set(parameter.name, values[i]);
+            }
+            const result = executeStatements(fn.body, local, output);
+            if (result === undefined)
+                runtimeError(`function '${expression.name}' did not return a value`);
+            if (result.kind !== fn.returnType) {
+                runtimeError(`function '${expression.name}' must return ${fn.returnType}`);
+            }
+            return result;
+        }
         case "index": {
-            const array = evaluate(expression.array, variables);
-            const position = evaluate(expression.position, variables);
+            const array = evaluate(expression.array, variables, output);
+            const position = evaluate(expression.position, variables, output);
             if (array.kind !== "array")
                 runtimeError("only arrays can be indexed");
             if (position.kind !== "int")
@@ -516,20 +618,20 @@ function evaluate(expression, variables) {
             return { kind: "int", value: array.value[Number(position.value)] };
         }
         case "length": {
-            const value = evaluate(expression.value, variables);
+            const value = evaluate(expression.value, variables, output);
             if (value.kind !== "array")
                 runtimeError("len expects an array");
             return { kind: "int", value: BigInt(value.value.length) };
         }
         case "stringLength": {
-            const value = evaluate(expression.value, variables);
+            const value = evaluate(expression.value, variables, output);
             if (value.kind !== "string")
                 runtimeError("strlen expects a string");
             return { kind: "int", value: BigInt(Buffer.byteLength(cString(value.value), "utf8")) };
         }
         case "stringCompare": {
-            const left = evaluate(expression.left, variables);
-            const right = evaluate(expression.right, variables);
+            const left = evaluate(expression.left, variables, output);
+            const right = evaluate(expression.right, variables, output);
             if (left.kind !== "string" || right.kind !== "string") {
                 runtimeError("strcmp expects two strings");
             }
@@ -543,16 +645,16 @@ function evaluate(expression, variables) {
             return { kind: "int", value: BigInt(Math.sign(a.length - b.length)) };
         }
         case "stringConcat": {
-            const left = evaluate(expression.left, variables);
-            const right = evaluate(expression.right, variables);
+            const left = evaluate(expression.left, variables, output);
+            const right = evaluate(expression.right, variables, output);
             if (left.kind !== "string" || right.kind !== "string") {
                 runtimeError("strcat expects two strings");
             }
             return { kind: "string", value: left.value + right.value };
         }
         case "stringReverseCharacter": {
-            const value = evaluate(expression.value, variables);
-            const character = evaluate(expression.character, variables);
+            const value = evaluate(expression.value, variables, output);
+            const character = evaluate(expression.character, variables, output);
             if (value.kind !== "string" || character.kind !== "int") {
                 runtimeError("strrchr expects a string and an integer");
             }
@@ -575,15 +677,18 @@ function evaluate(expression, variables) {
             return { kind: "int", value: BigInt(last) };
         }
         case "stringReverse": {
-            const value = evaluate(expression.value, variables);
+            const value = evaluate(expression.value, variables, output);
             if (value.kind !== "string")
                 runtimeError("strrev expects a string");
             return { kind: "string", value: [...value.value].reverse().join("") };
         }
         case "unary": {
-            const value = evaluate(expression.value, variables);
+            const value = evaluate(expression.value, variables, output);
             if (expression.operator === "Negate" && value.kind === "int") {
                 return { kind: "int", value: -value.value };
+            }
+            if (expression.operator === "Negate" && value.kind === "double") {
+                return { kind: "double", value: -value.value };
             }
             if (expression.operator === "Not" && value.kind === "bool") {
                 return { kind: "bool", value: !value.value };
@@ -591,8 +696,8 @@ function evaluate(expression, variables) {
             runtimeError(`invalid operand for ${expression.operator}`);
         }
         case "binary": {
-            const left = evaluate(expression.left, variables);
-            const right = evaluate(expression.right, variables);
+            const left = evaluate(expression.left, variables, output);
+            const right = evaluate(expression.right, variables, output);
             if (expression.operator === "Equal" || expression.operator === "NotEqual") {
                 const equal = equalValues(left, right);
                 return { kind: "bool", value: expression.operator === "Equal" ? equal : !equal };
@@ -606,6 +711,21 @@ function evaluate(expression, variables) {
                         if (right.value === 0n)
                             runtimeError("division by zero");
                         return { kind: "int", value: left.value / right.value };
+                    case "Less": return { kind: "bool", value: left.value < right.value };
+                    case "LessEqual": return { kind: "bool", value: left.value <= right.value };
+                    case "Greater": return { kind: "bool", value: left.value > right.value };
+                    case "GreaterEqual": return { kind: "bool", value: left.value >= right.value };
+                }
+            }
+            if (left.kind === "double" && right.kind === "double") {
+                switch (expression.operator) {
+                    case "Add": return { kind: "double", value: left.value + right.value };
+                    case "Subtract": return { kind: "double", value: left.value - right.value };
+                    case "Multiply": return { kind: "double", value: left.value * right.value };
+                    case "Divide":
+                        if (right.value === 0)
+                            runtimeError("division by zero");
+                        return { kind: "double", value: left.value / right.value };
                     case "Less": return { kind: "bool", value: left.value < right.value };
                     case "LessEqual": return { kind: "bool", value: left.value <= right.value };
                     case "Greater": return { kind: "bool", value: left.value > right.value };
@@ -630,7 +750,7 @@ function requireBoolean(value) {
 function executeStatement(statement, variables, output) {
     switch (statement.kind) {
         case "declare": {
-            const value = evaluate(statement.value, variables);
+            const value = evaluate(statement.value, variables, output);
             if (variables.has(statement.name)) {
                 runtimeError(`variable '${statement.name}' is already declared`);
             }
@@ -638,7 +758,7 @@ function executeStatement(statement, variables, output) {
             return;
         }
         case "assign": {
-            const value = evaluate(statement.value, variables);
+            const value = evaluate(statement.value, variables, output);
             if (!variables.has(statement.name)) {
                 runtimeError(`assignment to undefined variable '${statement.name}'`);
             }
@@ -646,7 +766,7 @@ function executeStatement(statement, variables, output) {
             return;
         }
         case "arrayDeclare": {
-            const values = statement.values.map(value => evaluate(value, variables));
+            const values = statement.values.map(value => evaluate(value, variables, output));
             const integers = [];
             for (const value of values) {
                 if (value.kind !== "int")
@@ -660,8 +780,8 @@ function executeStatement(statement, variables, output) {
             return;
         }
         case "arrayAssign": {
-            const position = evaluate(statement.position, variables);
-            const value = evaluate(statement.value, variables);
+            const position = evaluate(statement.position, variables, output);
+            const value = evaluate(statement.value, variables, output);
             const array = variables.get(statement.name);
             if (array === undefined) {
                 runtimeError(`assignment to undefined variable '${statement.name}'`);
@@ -681,28 +801,42 @@ function executeStatement(statement, variables, output) {
             return;
         }
         case "print":
-            output.push(evaluate(statement.value, variables));
+            {
+                const value = evaluate(statement.value, variables, output);
+                if (value.kind === "function")
+                    runtimeError("cannot print a function");
+                output.push(value);
+            }
             return;
+        case "return":
+            return evaluate(statement.value, variables, output);
         case "if":
-            executeStatements(requireBoolean(evaluate(statement.condition, variables)) ? statement.yes : statement.no, variables, output);
-            return;
+            return executeStatements(requireBoolean(evaluate(statement.condition, variables, output)) ? statement.yes : statement.no, variables, output);
         case "while":
-            while (requireBoolean(evaluate(statement.condition, variables))) {
-                executeStatements(statement.body, variables, output);
+            while (requireBoolean(evaluate(statement.condition, variables, output))) {
+                const result = executeStatements(statement.body, variables, output);
+                if (result !== undefined)
+                    return result;
             }
             return;
         case "for":
             executeStatement(statement.initial, variables, output);
-            while (requireBoolean(evaluate(statement.condition, variables))) {
-                executeStatements(statement.body, variables, output);
+            while (requireBoolean(evaluate(statement.condition, variables, output))) {
+                const result = executeStatements(statement.body, variables, output);
+                if (result !== undefined)
+                    return result;
                 executeStatement(statement.update, variables, output);
             }
             return;
     }
 }
 function executeStatements(statements, variables, output) {
-    for (const statement of statements)
-        executeStatement(statement, variables, output);
+    for (const statement of statements) {
+        const result = executeStatement(statement, variables, output);
+        if (result !== undefined)
+            return result;
+    }
+    return undefined;
 }
 function runSource(source) {
     const { imports, statements } = new Parser(tokenize(source)).parseProgram();
@@ -724,6 +858,7 @@ function runSource(source) {
 function formatValue(value) {
     switch (value.kind) {
         case "int":
+        case "double":
             return value.value.toString();
         case "bool":
             return value.value ? "True" : "False";
@@ -731,6 +866,8 @@ function formatValue(value) {
             return value.value;
         case "array":
             return `[${value.value.map(item => item.toString()).join(",")}]`;
+        case "function":
+            return runtimeError("cannot print a function");
     }
 }
 function formatOutput(values) {

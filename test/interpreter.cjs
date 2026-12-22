@@ -45,6 +45,66 @@ expectOutput(
     'import "String"; print("Hello " "World");',
     "Hello World\n"
 );
+expectOutput(
+    'let add = func (int: a, int: b) -> int { if (a > 0) { return a + b; } return 0; }; print(add(2, 3)); print(add(0, 3));',
+    "5\n0\n"
+);
+expectOutput(
+    'import "String"; let echo = func (string: text) -> string { return text; }; let twice = func (double: n) -> double { return n * 2.0; }; print(echo("hello")); print(twice(1.25));',
+    "hello\n2.5\n"
+);
+expectOutput(
+    'let f = func (int: x) -> int { while (true) { print(x); return x; } }; print(f(2)); print(f(3));',
+    "2\n2\n3\n3\n"
+);
+expectOutput(
+    'let f = func () -> int { for (let i = 0; i < 3; i = i + 1) { if (i == 1) { return i; } } return 9; }; print(f());',
+    "1\n"
+);
+expectOutput(
+    'let f = func () -> int { let local = func () -> int { return 7; }; return local(); }; print(f());',
+    "7\n"
+);
+expectError(
+    'let f = func (int: x) -> int { return x; }; print(f());',
+    "Runtime error: function 'f' expects 1 arguments"
+);
+expectError(
+    'let f = func (double: x) -> double { return x; }; print(f(1));',
+    "Runtime error: argument 'x' must be double"
+);
+expectError(
+    'let f = func () -> double { return 1; }; print(f());',
+    "Runtime error: function 'f' must return double"
+);
+expectError(
+    'let f = func () -> int { print(1); }; print(f());',
+    "Runtime error: function 'f' did not return a value"
+);
+expectError(
+    'let f = func () -> string { return "hidden"; };',
+    'Compile error: String requires import "String"'
+);
+expectError(
+    'let n = 1; print(n());',
+    "Runtime error: 'n' is not a function"
+);
+expectError(
+    'print(1.0 + 1);',
+    "Runtime error: invalid operands for Add"
+);
+expectError(
+    'let x = 1; let f = func () -> int { return x; }; print(f());',
+    "Runtime error: undefined variable 'x'"
+);
+expectError(
+    'return 1;',
+    "Syntax error: could not parse the program"
+);
+expectError(
+    'let f = func (int: x, string: x) -> int { return 1; };',
+    "Syntax error: could not parse the program"
+);
 expectError(
     'Array<int> values = [1];',
     'Compile error: Array requires import "Array"'

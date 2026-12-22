@@ -1,0 +1,8 @@
+{
+    "patterns": [
+        {
+            "name": "string.quoted.double.mini",
+            "match": "\"(?:\\\\[^\\r\\n]|[^\"\\\\\\r\\n])*\"?"
+        }
+    ]
+}

@@ -1,0 +1,5 @@
+func add(int: l, int: r) -> int {
+    return l + r;
+}
+
+print(add(1, 2));

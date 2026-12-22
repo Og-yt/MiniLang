@@ -1,0 +1,19 @@
+{
+    "patterns": [
+        {
+            "match": "(?<![\\p{L}\\p{N}_])(let)([ \\t]+)([\\p{L}_][\\p{L}\\p{N}_]*)",
+            "captures": {
+                "1": {
+                    "name": "keyword.declaration.mini"
+                },
+                "3": {
+                    "name": "variable.other.definition.mini"
+                }
+            }
+        },
+        {
+            "name": "keyword.declaration.mini",
+            "match": "(?<![\\p{L}\\p{N}_])(let|func|return)(?![\\p{L}\\p{N}_])"
+        }
+    ]
+}
