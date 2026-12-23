@@ -30,14 +30,14 @@ The C parser reads UTF-8 MiniLang source from standard input and writes a JSON
 AST. Build and run it on Windows with Clang:
 
 ```powershell
-clang -std=c11 -Wall -Wextra -g compiler\codegen.c compiler\minilang.c compiler\parser-core.c compiler\lexer.c compiler\ast.c compiler\parser-expression.c compiler\parser-statement.c compiler\string-stream.c compiler\mini-function.c compiler\runtime.c compiler\string\minilang-string.c -o compiler\codegen.exe
-cmd /c "compiler\codegen.exe --parse < examples\factorial.mini"
-node test\parser.cjs compiler\codegen.exe
+npm run build
+cmd /c "node_modules\.cache\minilang\codegen.exe --parse < examples\factorial.mini"
+node test\parser.cjs node_modules\.cache\minilang\codegen.exe
 ```
 
-The parser is split into `lexer.c`, `parser-expression.c`,
-`parser-statement.c`, `parser-core.c`, and `ast.c`; `minilang.c` coordinates
-input, parsing and execution. Both build commands include debug symbols.
+The existing CLI parser is maintained in `src\frontend\legacy`; `src\driver`
+contains the CLI and build script, and `src\runtime` contains the interpreter
+runtime. The native build includes debug symbols.
 
 Each AST node has a `kind`, a `children` array and, when applicable, a string
 `value`. Integer values are decimal source text, so they are not restricted to
@@ -57,13 +57,18 @@ their value, and argument children; `return` nodes contain the returned
 expression.
 
 Unicode identifier tables are generated using the Unicode version recorded in
-`compiler\unicode_categories.h`. Regenerate them with
-`node compiler\generate-unicode.cjs` when changing the supported Unicode version.
+`src\frontend\legacy\unicode_categories.h`. Regenerate them with
+`node tools\generate-unicode.cjs` when changing the supported Unicode version.
 
 Without `--parse`, the existing JSON-expression-to-assembly mode is unchanged.
 The AST format is not connected to that generator. The separate `--run` mode
 interprets MiniLang and emits a JSON value stream for the editor; invoking it
 directly does not apply the editor's 30-second timeout.
+
+The proposal-grammar parser is implemented separately in `src/frontend`.
+`ml_parser_parse` consumes a token array terminated by `TOKEN_EOF` and builds
+an arena-backed AST; it is not yet connected to the CLI lexer or runtime.
+`npm test` also compiles and runs its focused C tests.
 
 Open or edit a MiniLang program and use **実行** or F5 to run the current text.
 Use **保存** or Ctrl+S to save. The output panel displays program output and errors.

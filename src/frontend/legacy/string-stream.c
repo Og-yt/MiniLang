@@ -9,6 +9,7 @@ int minilang_strlen_stream(FILE *input, FILE *output, FILE *errors)
     size_t length = 0;
     int terminated = 0;
     size_t count;
+    
     while ((count = fread(buffer, 1, sizeof(buffer), input)) != 0)
     {
         if (!terminated)
@@ -20,6 +21,7 @@ int minilang_strlen_stream(FILE *input, FILE *output, FILE *errors)
                 fputs("Error: string is too long\n", errors);
                 return 1;
             }
+
             length += part;
             terminated = nul != NULL;
         }

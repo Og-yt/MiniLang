@@ -228,6 +228,13 @@ static Node *statement_inner(Parser *parser)
         return result;
     }
 
+    /**
+     * 
+     * if (condition) {
+     *     if body
+     * }
+     * 
+     */
     if (at(parser, "if"))
     {
         parser->position++;
@@ -263,6 +270,13 @@ static Node *statement_inner(Parser *parser)
         return while_statement(parser);
     }
 
+    /**
+     * 
+     * for (initialization; condition; increment) {
+     *      loop body
+     * }
+     * 
+     */
     if (at(parser, "for"))
     {
         parser->position++;
@@ -289,6 +303,42 @@ static Node *statement_inner(Parser *parser)
         }
 
         add_child(result, assignment(parser, 0));
+        if (!consume(parser, ")"))
+        {
+            return NULL;
+        }
+
+        add_child(result, block(parser));
+
+        return result;
+    }
+
+    /**
+     * 
+     * switch (expression) {
+     *     case value1 {
+     *         case body
+     *     };
+     *     case value2 {
+     *         case body
+     *     };
+     *     default {
+     *         default body
+     *     };
+     * }
+     * 
+     */
+    if (at(parser, "switch"))
+    {
+        parser->position++;
+
+        Node *result = node(parser, "switch", NULL, 0);
+        if (!consume(parser, "("))
+        {
+            return NULL;
+        }
+
+        add_child(result, expression(parser));
         if (!consume(parser, ")"))
         {
             return NULL;

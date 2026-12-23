@@ -1,4 +1,4 @@
-/* Generated with Unicode 17.0; run node compiler\generate-unicode.cjs. */
+/* Generated with Unicode 17.0; run node tools\generate-unicode.cjs. */
 static const UnicodeRange unicode_letters[] = {
     {0x41, 0x5a},
     {0x61, 0x7a},

@@ -59,6 +59,12 @@ void skip_ws(void)
     }
 }
 
+static int operator_is(const char *op, const char *expected)
+{
+    size_t length = strlen(expected);
+    return strncmp(op, expected, length) == 0 && op[length] == '"';
+}
+
 NODE *parse_json_ast(void)
 {
     skip_ws();
@@ -77,76 +83,76 @@ NODE *parse_json_ast(void)
     {
         char *op_pos = strstr(p, "\"operator\":");
 
-        char op = *(op_pos + 12);
-        if (op == '+')
+        const char *op = op_pos + 12;
+        if (operator_is(op, "+"))
         {
             node->kind = NODE_ADD;
         }
-        else if (op == '-')
+        else if (operator_is(op, "-"))
         {
             node->kind = NODE_SUB;
         }
-        else if (op == '*')
+        else if (operator_is(op, "*"))
         {
             node->kind = NODE_MUL;
         }
-        else if (op == '/')
+        else if (operator_is(op, "/"))
         {
             node->kind = NODE_DIV;
         }
-        else if (op == '%')
+        else if (operator_is(op, "%"))
         {
             node->kind = NODE_MOD;
         }
-        else if (op == '|')
+        else if (operator_is(op, "|"))
         {
             node->kind = NODE_OR;
         }
-        else if (op == '&')
+        else if (operator_is(op, "&"))
         {
             node->kind = NODE_AND;
         }
-        else if (op == '^')
+        else if (operator_is(op, "^"))
         {
             node->kind = NODE_XOR;
         }
-        else if (op == '~')
+        else if (operator_is(op, "~"))
         {
             node->kind = NODE_NOT;
         }
-        else if (op == '<<')
+        else if (operator_is(op, "<<"))
         {
             node->kind = NODE_LEFT_SHIFT;
         }
-        else if (op == '>>')
+        else if (operator_is(op, ">>"))
         {
             node->kind = NODE_RIGHT_SHIFT;
         }
-        else if (op == '|/2|')
+        else if (operator_is(op, "|/2|"))
         {
             node->kind = NODE_SQRT;
         }
-        else if (op == '|!|')
+        else if (operator_is(op, "|!|"))
         {
             node->kind = NODE_ABS;
         }
-        else if (op == '|/3|')
+        else if (operator_is(op, "|/3|"))
         {
             node->kind = NODE_CBRT;
         }
-        else if (op == '|l|')
+        else if (operator_is(op, "|l|"))
         {
             node->kind = NODE_LOG;
         }
-        else if (op == '|l2|')
+        else if (operator_is(op, "|l2|"))
         {
             node->kind = NODE_LOG2;
         }
-        else if (op == '|l10|')
+        else if (operator_is(op, "|l10|"))
         {
             node->kind = NODE_LOG10;
         }
-        else if (op == '|e|')
+        else if (operator_is(op, "|e|"))
         {
             node->kind = NODE_EXP;
         }

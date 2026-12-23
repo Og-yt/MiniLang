@@ -111,4 +111,19 @@ assert.equal(operators, 29999);
 const legacy = run('{"type":"NumberLiteral","value":42}', []);
 assert.equal(legacy.status, 0);
 assert.match(legacy.stdout, /mov w0, #42/);
+for (const [operator, instruction] of [
+    ["+", "add"], ["-", "sub"], ["*", "mul"], ["/", "sdiv"], ["%", "srem"],
+    ["|", "orr"], ["&", "and"], ["^", "eor"], ["~", "mvn"],
+    ["<<", "lsl"], [">>", "lsr"], ["|/2|", "fsqrt"], ["|!|", "fabs"],
+    ["|/3|", "fcbrt"], ["|l|", "flog"], ["|l2|", "flog2"],
+    ["|l10|", "flog10"], ["|e|", "fexp"]
+]) {
+    const result = run(JSON.stringify({
+        operator,
+        left: { type: "NumberLiteral", value: 2 },
+        right: { type: "NumberLiteral", value: 3 }
+    }), []);
+    assert.equal(result.status, 0, `${operator}: ${result.stderr}`);
+    assert.match(result.stdout, new RegExp(`\\n    ${instruction} w0,`), operator);
+}
 console.log("MiniLang parser tests passed.");

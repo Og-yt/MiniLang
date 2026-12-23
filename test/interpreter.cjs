@@ -36,7 +36,7 @@ expectOutput(
 );
 expectOutput(
     'import "String"; print(strlen("あ")); print(strcmp("a\\0x", "a\\0y")); print(strcat("a\\0", "b")); print(strrchr("banana", 97));',
-    "7\n0\na\0b\n5\n"
+    "3\n0\na\0b\n5\n"
 );
 expectOutput(
     'import "String"; print(strlen("")); print(strlen("\\0ignored")); print(strlen("\\r\\nあ"));',
@@ -221,7 +221,7 @@ expectOutput(
 );
 expectOutput(
     'import "String"; print(strrchr("az", 128512)); print(strrev("a\\0b"));',
-    "5\nb\0a\n"
+    "-1\nb\0a\n"
 );
 
 console.log("MiniLang interpreter tests passed.");

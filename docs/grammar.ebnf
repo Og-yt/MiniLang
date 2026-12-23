@@ -1,0 +1,20 @@
+Program     = { Statement } ;
+
+Statement   = Declaration
+            | Assignment
+            | IfStatement
+            | WhileStatement
+            | Function
+            | ReturnStatement ;
+
+Expression  = Term { ("+" | "-") Term } ;
+
+Term        = Unary { ("*" | "/") Unary } ;
+
+Unary       = "[/2]" Unary
+            | "|!|" Unary
+            | Primary ;
+
+Primary     = Number
+            | Identifier
+            | "(" Expression ")" ;
