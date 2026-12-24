@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node src\\driver\\build.cjs && tsc",
     "start": "npm run build && electron .",
-    "test": "npm run build && node test\\interpreter.cjs && node test\\parser.cjs node_modules\\.cache\\minilang\\codegen.exe && clang -std=c11 -Wall -Wextra -Werror -pedantic src\\frontend\\ast.c src\\frontend\\parser.c tests\\parser\\frontend_parser_test.c -o node_modules\\.cache\\minilang\\frontend-parser-test.exe && node_modules\\.cache\\minilang\\frontend-parser-test.exe && electron test\\highlight.cjs"
+    "test": "npm run build && node test\\interpreter.cjs && node test\\design.cjs && node test\\parser.cjs node_modules\\.cache\\minilang\\codegen.exe && clang -std=c11 -Wall -Wextra -Werror -pedantic src\\frontend\\ast.c src\\frontend\\parser.c tests\\parser\\frontend_parser_test.c -o node_modules\\.cache\\minilang\\frontend-parser-test.exe && node_modules\\.cache\\minilang\\frontend-parser-test.exe && electron test\\highlight.cjs"
   },
   "keywords": [],
   "author": "",

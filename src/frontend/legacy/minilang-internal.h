@@ -6,7 +6,12 @@
 
 typedef enum
 {
-    TOKEN_IDENTIFIER, TOKEN_INTEGER, TOKEN_DOUBLE, TOKEN_STRING, TOKEN_SYMBOL, TOKEN_EOF
+    TOKEN_IDENTIFIER,
+    TOKEN_INTEGER,
+    TOKEN_DOUBLE,
+    TOKEN_STRING,
+    TOKEN_SYMBOL,
+    TOKEN_EOF
 } TokenKind;
 
 typedef struct
@@ -20,13 +25,13 @@ typedef struct
 
 typedef struct Node
 {
-    const char *kind;
-    const char *value;
-    size_t value_length;
-    struct Node *first;
-    struct Node *last;
-    struct Node *next;
-    struct Node *parent;
+    const char *kind;    // 8 
+    const char *value;   // 16
+    size_t value_length; // 24
+    struct Node *first;  // 32
+    struct Node *last;   // 40
+    struct Node *next;   // 48
+    struct Node *parent; // 56
 } Node;
 
 typedef struct Allocation
@@ -36,21 +41,26 @@ typedef struct Allocation
 
 typedef enum
 {
-    PARSE_OK, PARSE_SYNTAX, PARSE_WHILE, PARSE_MEMORY, PARSE_DEPTH, PARSE_MEMORY_LIMIT
+    PARSE_OK,          // 0
+    PARSE_SYNTAX,      // 1
+    PARSE_WHILE,       // 2
+    PARSE_MEMORY,      // 3
+    PARSE_DEPTH,       // 4
+    PARSE_MEMORY_LIMIT // 5
 } ParseError;
 
 typedef struct
 {
-    Token *tokens;
-    size_t count;
-    size_t capacity;
-    size_t position;
-    size_t depth;
-    size_t function_depth;
-    size_t memory_used;
-    size_t memory_limit;
-    Allocation *allocations;
-    ParseError error;
+    Token *tokens;           // 8 
+    size_t count;            // 16
+    size_t capacity;         // 24
+    size_t position;         // 32
+    size_t depth;            // 40
+    size_t function_depth;   // 48
+    size_t memory_used;      // 56
+    size_t memory_limit;     // 64
+    Allocation *allocations; // 72
+    ParseError error;        // 80
 } Parser;
 
 int parser_enter_nesting(Parser *parser);

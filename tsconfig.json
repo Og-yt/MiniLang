@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["interpreter.ts", "main.ts", "preload.ts", "renderer.ts"]
+  "include": ["design.ts", "interpreter.ts", "main.ts", "preload.ts", "renderer.ts"]
 }

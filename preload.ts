@@ -19,6 +19,7 @@ export interface EditorAPI {
     listFolder(path: string): Promise<DirectoryEntry[]>;
     grammar(): Promise<unknown>;
     run(source: string): Promise<{ output: string; exitCode: number | null }>;
+    exportDesign(source: string): Promise<string | null>;
 }
 
 const api: EditorAPI = {
@@ -28,7 +29,8 @@ const api: EditorAPI = {
     openFolder: () => ipcRenderer.invoke("folder:open"),
     listFolder: path => ipcRenderer.invoke("folder:list", path),
     grammar: () => ipcRenderer.invoke("minilang:grammar"),
-    run: source => ipcRenderer.invoke("minilang:run", source)
+    run: source => ipcRenderer.invoke("minilang:run", source),
+    exportDesign: source => ipcRenderer.invoke("minilang:export-design", source)
 };
 
 contextBridge.exposeInMainWorld("editorAPI", api);

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { formatOutput, MiniLangError, runSource } from "./interpreter";
+import { generateDesignDocument } from "./design";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -105,6 +106,17 @@ ipcMain.handle("minilang:run", async (_event, source: string) => {
         }
         throw error;
     }
+});
+
+ipcMain.handle("minilang:export-design", async (_event, source: string) => {
+    const document = generateDesignDocument(source);
+    const result = await dialog.showSaveDialog({
+        defaultPath: "architecture.md",
+        filters: [{ name: "Markdown", extensions: ["md"] }, { name: "All files", extensions: ["*"] }]
+    });
+    if (result.canceled || !result.filePath) return null;
+    await fs.writeFile(result.filePath, document, "utf8");
+    return result.filePath;
 });
 
 app.whenReady().then(() => {

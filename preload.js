@@ -8,6 +8,7 @@ const api = {
     openFolder: () => electron_1.ipcRenderer.invoke("folder:open"),
     listFolder: path => electron_1.ipcRenderer.invoke("folder:list", path),
     grammar: () => electron_1.ipcRenderer.invoke("minilang:grammar"),
-    run: source => electron_1.ipcRenderer.invoke("minilang:run", source)
+    run: source => electron_1.ipcRenderer.invoke("minilang:run", source),
+    exportDesign: source => electron_1.ipcRenderer.invoke("minilang:export-design", source)
 };
 electron_1.contextBridge.exposeInMainWorld("editorAPI", api);

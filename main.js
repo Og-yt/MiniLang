@@ -37,6 +37,7 @@ const electron_1 = require("electron");
 const node_fs_1 = require("node:fs");
 const path = __importStar(require("node:path"));
 const interpreter_1 = require("./interpreter");
+const design_1 = require("./design");
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -131,6 +132,17 @@ electron_1.ipcMain.handle("minilang:run", async (_event, source) => {
         }
         throw error;
     }
+});
+electron_1.ipcMain.handle("minilang:export-design", async (_event, source) => {
+    const document = (0, design_1.generateDesignDocument)(source);
+    const result = await electron_1.dialog.showSaveDialog({
+        defaultPath: "architecture.md",
+        filters: [{ name: "Markdown", extensions: ["md"] }, { name: "All files", extensions: ["*"] }]
+    });
+    if (result.canceled || !result.filePath)
+        return null;
+    await node_fs_1.promises.writeFile(result.filePath, document, "utf8");
+    return result.filePath;
 });
 electron_1.app.whenReady().then(() => {
     createWindow();

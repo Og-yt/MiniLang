@@ -14,6 +14,7 @@ const lineNumbers = element("line-numbers");
 const tree = element("tree");
 const explorer = element("explorer");
 const runButton = element("run");
+const designButton = element("generate-design");
 let currentPath = null;
 let savedContent = "";
 let running = false;
@@ -228,6 +229,17 @@ async function run() {
         runButton.disabled = false;
     }
 }
+async function generateDesign() {
+    designButton.disabled = true;
+    output.textContent = "設計書を生成しています…";
+    try {
+        const savedPath = await window.editorAPI.exportDesign(editor.value);
+        output.textContent = savedPath ? `設計書を保存しました: ${savedPath}` : "設計書の保存をキャンセルしました。";
+    }
+    finally {
+        designButton.disabled = false;
+    }
+}
 function bind(id, action) {
     element(id).addEventListener("click", () => { void action().catch(reportError); });
 }
@@ -235,6 +247,7 @@ bind("open-file", openFile);
 bind("open-folder", openFolder);
 bind("save", saveFile);
 bind("run", run);
+bind("generate-design", generateDesign);
 element("toggle-explorer").addEventListener("click", () => { explorer.hidden = !explorer.hidden; });
 editor.addEventListener("input", () => {
     updateEditor();

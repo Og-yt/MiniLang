@@ -1,0 +1,15 @@
+design "MiniLang Editor" {
+    module "Renderer" {
+        responsibility "編集画面、ファイル操作、実行結果の表示を担当する";
+        depends_on "Preload";
+    }
+
+    module "Preload" {
+        responsibility "RendererとMainの安全なIPC境界を提供する";
+        depends_on "Main";
+    }
+
+    module "Main" {
+        responsibility "ウィンドウ、ファイルダイアログ、ネイティブ実行を管理する";
+    }
+}

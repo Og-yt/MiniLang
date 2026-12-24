@@ -20,6 +20,7 @@ const lineNumbers = element<HTMLElement>("line-numbers");
 const tree = element<HTMLElement>("tree");
 const explorer = element<HTMLElement>("explorer");
 const runButton = element<HTMLButtonElement>("run");
+const designButton = element<HTMLButtonElement>("generate-design");
 let currentPath: string | null = null;
 let savedContent = "";
 let running = false;
@@ -238,6 +239,17 @@ async function run(): Promise<void> {
     }
 }
 
+async function generateDesign(): Promise<void> {
+    designButton.disabled = true;
+    output.textContent = "設計書を生成しています…";
+    try {
+        const savedPath = await window.editorAPI.exportDesign(editor.value);
+        output.textContent = savedPath ? `設計書を保存しました: ${savedPath}` : "設計書の保存をキャンセルしました。";
+    } finally {
+        designButton.disabled = false;
+    }
+}
+
 function bind(id: string, action: () => Promise<void>): void {
     element<HTMLButtonElement>(id).addEventListener("click", () => { void action().catch(reportError); });
 }
@@ -246,6 +258,7 @@ bind("open-file", openFile);
 bind("open-folder", openFolder);
 bind("save", saveFile);
 bind("run", run);
+bind("generate-design", generateDesign);
 element<HTMLButtonElement>("toggle-explorer").addEventListener("click", () => { explorer.hidden = !explorer.hidden; });
 editor.addEventListener("input", () => {
     updateEditor();

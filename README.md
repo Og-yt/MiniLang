@@ -74,8 +74,34 @@ Open or edit a MiniLang program and use **実行** or F5 to run the current text
 Use **保存** or Ctrl+S to save. The output panel displays program output and errors.
 The folder explorer opens files and excludes build and dependency directories.
 
-Run `npm test` to check the interpreter, syntax highlighting, scrolling and editor
-integration.
+## Architecture design documents
+
+The editor can also turn a MiniLang architecture description into a Markdown
+document. Use **設計書を生成** to validate the current text and choose where to
+save the result. This description is a separate MiniLang source form; it is not
+an executable program.
+
+```text
+design "MiniLang Editor" {
+    module "Renderer" {
+        responsibility "編集画面と実行結果の表示を担当する";
+        depends_on "Main";
+    }
+
+    module "Main" {
+        responsibility "ウィンドウ、ファイル操作、ネイティブ実行を管理する";
+    }
+}
+```
+
+Each module needs exactly one non-empty `responsibility`. Add zero or more
+`depends_on` entries; every dependency must name a declared module. Module
+names must be unique, and self-dependencies are rejected. The generated
+document contains a module/responsibility/dependency table. See
+[`examples/architecture.mini`](examples/architecture.mini).
+
+Run `npm test` to check the interpreter, design-document generation, syntax
+highlighting, scrolling and editor integration.
 
 Syntax highlighting rules are stored by category in
 `highlight/syntaxes/minilang/*.json`. `mini.tmLanguage.json` provides the

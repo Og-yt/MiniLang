@@ -13,7 +13,7 @@
         },
         {
             "name": "keyword.declaration.mini",
-            "match": "(?<![\\p{L}\\p{N}_])(let|func|return)(?![\\p{L}\\p{N}_])"
+            "match": "(?<![\\p{L}\\p{N}_])(let|func|return|design|module|responsibility|depends_on)(?![\\p{L}\\p{N}_])"
         }
     ]
 }
