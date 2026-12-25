@@ -26,6 +26,7 @@ __add_child:
     str x1, [x0, #32] // parent->first = child
 
 .L_done:
+    // 11010010100 0000000000000001, 00000
     mov x0, #1
     ret
 
