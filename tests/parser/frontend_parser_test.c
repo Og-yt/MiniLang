@@ -214,12 +214,43 @@ static void test_nesting_limit(void)
     ml_ast_arena_destroy(&arena);
 }
 
+static void test_increment_decrement(void)
+{
+    const Token tokens[] = {
+        TOKEN(TOKEN_FN, "fn"), TOKEN(TOKEN_IDENTIFIER, "main"),
+        TOKEN(TOKEN_LPAREN, "("), TOKEN(TOKEN_RPAREN, ")"),
+        TOKEN(TOKEN_ARROW, "->"), TOKEN(TOKEN_IDENTIFIER, "i64"),
+        TOKEN(TOKEN_LBRACE, "{"), TOKEN(TOKEN_VAR, "var"),
+        TOKEN(TOKEN_IDENTIFIER, "i"), TOKEN(TOKEN_ASSIGN, "="),
+        TOKEN(TOKEN_INTEGER, "1"), TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_RETURN, "return"), TOKEN(TOKEN_IDENTIFIER, "i"),
+        TOKEN(TOKEN_INCREMENT, "++"), TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_RBRACE, "}"), END_TOKEN};
+    MlAstArena arena = {0};
+    Parser parser;
+    ml_parser_init(&parser, tokens, sizeof(tokens) / sizeof(tokens[0]), &arena);
+    MlNodeId root_id = ml_parser_parse(&parser);
+    const MlAst *root = ml_ast_get(&arena, root_id);
+    assert(root && parser.error == ML_PARSE_OK);
+
+    const MlAst *function = child(&arena, root, 0);
+    const MlAst *body = child(&arena, function, 2);
+    const MlAst *binding = child(&arena, body, 0);
+    const MlAst *returned = child(&arena, body, 1);
+    const MlAst *postfix = child(&arena, returned, 0);
+    assert(binding->kind == ML_AST_BINDING);
+    assert(postfix->kind == ML_AST_UNARY);
+    assert(postfix->op == ML_OP_INCREMENT && postfix->flags == 1u);
+    ml_ast_arena_destroy(&arena);
+}
+
 int main(void)
 {
     test_function_and_precedence();
     test_control_flow_and_array();
     test_invalid_syntax();
     test_postfix_binds_before_prefix();
+    test_increment_decrement();
     test_nesting_limit();
     puts("Frontend parser tests passed.");
     return 0;

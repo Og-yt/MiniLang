@@ -40,6 +40,8 @@ typedef enum
     TOKEN_DOT,
     TOKEN_ARROW,
     TOKEN_ASSIGN,
+    TOKEN_INCREMENT,
+    TOKEN_DECREMENT,
 
     TOKEN_ADD,
     TOKEN_SUB,

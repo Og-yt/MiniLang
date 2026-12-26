@@ -1,4 +1,5 @@
 #include "minilang-internal.h"
+#include <string.h>
 
 static Node *statement(Parser *parser);
 
@@ -105,6 +106,16 @@ static Node *array_declaration(Parser *parser)
 
 static Node *assignment(Parser *parser, int semicolon)
 {
+    if (at(parser, "++") || at(parser, "--"))
+    {
+        Node *result = expression(parser);
+        if (semicolon && !consume(parser, ";"))
+        {
+            return NULL;
+        }
+        return result;
+    }
+
     Token *name = identifier(parser);
     if (!name)
     {
@@ -123,6 +134,35 @@ static Node *assignment(Parser *parser, int semicolon)
         {
             return NULL;
         }
+    }
+
+    if (at(parser, "++") || at(parser, "--"))
+    {
+        const char *op = at(parser, "++") ? "PostIncrement" : "PostDecrement";
+        parser->position++;
+        Node *lvalue = node(parser, indexed ? "index" : "variable",
+                            indexed ? NULL : name->text,
+                            indexed ? 0 : name->length);
+        if (indexed)
+        {
+            Node *variable = node(parser, "variable", name->text, name->length);
+            add_child(lvalue, variable);
+            Node *position = result->first;
+            if (!position)
+            {
+                return NULL;
+            }
+            add_child(lvalue, position);
+            result->first = NULL;
+            result->last = NULL;
+        }
+        Node *postfix = node(parser, "unary", op, strlen(op));
+        add_child(postfix, lvalue);
+        if (semicolon && !consume(parser, ";"))
+        {
+            return NULL;
+        }
+        return postfix;
     }
 
     if (!consume(parser, "="))
@@ -197,6 +237,16 @@ static Node *statement_inner(Parser *parser)
     if (at(parser, "return") && !token_is(peek(parser, 1), "="))
     {
         return return_statement(parser);
+    }
+
+    if (at(parser, "++") || at(parser, "--"))
+    {
+        Node *result = expression(parser);
+        if (!consume(parser, ";"))
+        {
+            return NULL;
+        }
+        return result;
     }
 
     if (at(parser, "let") || at(parser, "int") || at(parser, "string") || at(parser, "double"))

@@ -39,6 +39,13 @@ assert.equal(sum.children[0].value, "123456789012345678901234567890");
 assert.equal(sum.children[1].value, "Multiply");
 assert.equal(sum.children[1].children[1].value, "Negate");
 
+const increments = parse("int i = 1; print(i++); print(++i); print(i--); print(--i);");
+assert.equal(increments.children.map(node => node.kind).join(","), "declare,print,print,print,print");
+assert.equal(increments.children[1].children[0].value, "PostIncrement");
+assert.equal(increments.children[2].children[0].value, "PreIncrement");
+assert.equal(increments.children[3].children[0].value, "PostDecrement");
+assert.equal(increments.children[4].children[0].value, "PreDecrement");
+
 const source = [
     'import "Array"; import "String"',
     'Array<double> values = [1, 2]; values[0] = len(values);',

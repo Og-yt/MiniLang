@@ -134,6 +134,14 @@ static Node *atom(Parser *parser)
         Node *variable = node(parser, "variable", token->text, token->length);
         if (!at(parser, "["))
         {
+            if (at(parser, "++") || at(parser, "--"))
+            {
+                const char *op = at(parser, "++") ? "PostIncrement" : "PostDecrement";
+                parser->position++;
+                Node *result = node(parser, "unary", op, strlen(op));
+                add_child(result, variable);
+                return result;
+            }
             return variable;
         }
 
@@ -146,6 +154,15 @@ static Node *atom(Parser *parser)
         if (!consume(parser, "]"))
         {
             return NULL;
+        }
+
+        if (at(parser, "++") || at(parser, "--"))
+        {
+            const char *op = at(parser, "++") ? "PostIncrement" : "PostDecrement";
+            parser->position++;
+            Node *postfix = node(parser, "unary", op, strlen(op));
+            add_child(postfix, result);
+            return postfix;
         }
 
         return result;
@@ -175,14 +192,16 @@ static Node *unary(Parser *parser)
         return NULL;
     }
 
-    if (at(parser, "!") || at(parser, "-"))
+    if (at(parser, "!") || at(parser, "-") || at(parser, "++") || at(parser, "--"))
     {
         if (!parser_enter_nesting(parser))
         {
             return NULL;
         }
 
-        const char *op = at(parser, "!") ? "Not" : "Negate";
+        const char *op = at(parser, "!") ? "Not" :
+                         at(parser, "-") ? "Negate" :
+                         at(parser, "++") ? "PreIncrement" : "PreDecrement";
         parser->position++;
 
         Node *result = node(parser, "unary", op, strlen(op));

@@ -62,6 +62,8 @@ typedef enum
     ML_OP_NEGATE,
     ML_OP_NOT,
     ML_OP_BIT_NOT,
+    ML_OP_INCREMENT,
+    ML_OP_DECREMENT,
     ML_OP_SQRT,
     ML_OP_ABS
 } MlOp;

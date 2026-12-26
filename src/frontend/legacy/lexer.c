@@ -303,7 +303,8 @@ int parser_tokenize(Parser *parser, const char *source, size_t length)
                 ((c == '=' && source[pos + 1] == '=') || (c == '!' && source[pos + 1] == '=') ||
                  (c == '<' && source[pos + 1] == '=') || (c == '>' && source[pos + 1] == '=') ||
                  (c == '&' && source[pos + 1] == '&') || (c == '|' && source[pos + 1] == '|') ||
-                 (c == '-' && source[pos + 1] == '>')))
+                 (c == '-' && source[pos + 1] == '>') || (c == '+' && source[pos + 1] == '+') ||
+                 (c == '-' && source[pos + 1] == '-')))
             {
                 pos += 2;
             }

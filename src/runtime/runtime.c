@@ -652,6 +652,88 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
     {
         if (is_value(node, "Negate") && is_kind(node->first, "integer"))
             return read_integer(rt, node->first, 1);
+        if (is_value(node, "PreIncrement") || is_value(node, "PreDecrement") ||
+            is_value(node, "PostIncrement") || is_value(node, "PostDecrement"))
+        {
+            const int increment = is_value(node, "PreIncrement") || is_value(node, "PostIncrement");
+            const int postfix = is_value(node, "PostIncrement") || is_value(node, "PostDecrement");
+            const Node *operand = node->first;
+            if (is_kind(operand, "variable"))
+            {
+                Variable *variable = lookup(env, operand);
+                if (!variable)
+                {
+                    fail(rt, "Runtime error: undefined variable '%.*s'", (int)operand->value_length, operand->value);
+                    return none();
+                }
+                if (variable->value.kind != V_INT)
+                {
+                    fail(rt, "Runtime error: ++ and -- require an integer variable");
+                    return none();
+                }
+                int64_t old = variable->value.as.integer;
+                int64_t updated;
+                if ((increment && __builtin_add_overflow(old, 1, &updated)) ||
+                    (!increment && __builtin_sub_overflow(old, 1, &updated)))
+                {
+                    fail(rt, "Runtime error: integer overflow");
+                    return none();
+                }
+                if (postfix)
+                {
+                    release(rt, variable->value);
+                    variable->value = integer(updated);
+                    return integer(old);
+                }
+                release(rt, variable->value);
+                variable->value = integer(updated);
+                return integer(updated);
+            }
+            if (is_kind(operand, "index"))
+            {
+                Value array_value = evaluate(rt, env, operand->first);
+                Value position = rt->failed ? none() : evaluate(rt, env, operand->first->next);
+                size_t index = 0;
+                if (!rt->failed && array_value.kind == V_ARRAY &&
+                    position.kind == V_INT && index_value(rt, array_value, position, &index))
+                {
+                    int64_t old = array_value.as.array->data[index];
+                    int64_t updated;
+                    if ((increment && __builtin_add_overflow(old, 1, &updated)) ||
+                        (!increment && __builtin_sub_overflow(old, 1, &updated)))
+                        fail(rt, "Runtime error: integer overflow");
+                    else
+                    {
+                        Variable *variable = lookup(env, operand->first);
+                        if (!variable)
+                            fail(rt, "Runtime error: assignment to undefined variable '%.*s'",
+                                 (int)operand->first->value_length, operand->first->value);
+                        else
+                        {
+                            Value array = make_array(rt, array_value.as.array->length);
+                            if (!rt->failed)
+                            {
+                                memcpy(array.as.array->data, array_value.as.array->data,
+                                       array_value.as.array->length * sizeof(int64_t));
+                                array.as.array->data[index] = updated;
+                                release(rt, variable->value);
+                                variable->value = array;
+                                release(rt, position);
+                                release(rt, array_value);
+                                return postfix ? integer(old) : integer(updated);
+                            }
+                        }
+                    }
+                }
+                else if (!rt->failed)
+                    fail(rt, "Runtime error: ++ and -- require an integer array element");
+                release(rt, position);
+                release(rt, array_value);
+                return none();
+            }
+            fail(rt, "Runtime error: ++ and -- require a variable or array element");
+            return none();
+        }
         Value value = evaluate(rt, env, node->first);
         if (rt->failed) return value;
         Value result = none();
@@ -848,7 +930,14 @@ static int execute_statement(Runtime *rt, Environment *env, const Node *node, Va
 {
     if (!enter(rt)) return 0;
     int result = 0;
-    if (is_kind(node, "declare") || is_kind(node, "assign"))
+    if (is_kind(node, "unary") &&
+        (is_value(node, "PreIncrement") || is_value(node, "PreDecrement") ||
+         is_value(node, "PostIncrement") || is_value(node, "PostDecrement")))
+    {
+        Value value = evaluate(rt, env, node);
+        release(rt, value);
+    }
+    else if (is_kind(node, "declare") || is_kind(node, "assign"))
     {
         Value value = evaluate(rt, env, node->first);
         Variable *variable = rt->failed ? NULL : lookup(env, node);

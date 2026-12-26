@@ -178,6 +178,7 @@ static int is_word(const Token *token, const char *word)
 
 static MlNodeId parse_expression(Parser *parser, int minimum_precedence);
 static MlNodeId parse_postfix(Parser *parser);
+static int is_lvalue(const MlAst *node);
 static MlNodeId parse_statement(Parser *parser);
 static MlNodeId parse_block(Parser *parser);
 
@@ -376,7 +377,8 @@ static MlNodeId parse_prefix(Parser *parser)
 
     if (token->kind == TOKEN_SUB || token->kind == TOKEN_NOT ||
         token->kind == TOKEN_BIT_NOT || token->kind == TOKEN_SQRT ||
-        token->kind == TOKEN_ABS)
+        token->kind == TOKEN_ABS || token->kind == TOKEN_INCREMENT ||
+        token->kind == TOKEN_DECREMENT)
     {
         if (!enter(parser))
         {
@@ -392,6 +394,8 @@ static MlNodeId parse_prefix(Parser *parser)
             case TOKEN_SUB: op = ML_OP_NEGATE; break;
             case TOKEN_NOT: op = ML_OP_NOT; break;
             case TOKEN_BIT_NOT: op = ML_OP_BIT_NOT; break;
+            case TOKEN_INCREMENT: op = ML_OP_INCREMENT; break;
+            case TOKEN_DECREMENT: op = ML_OP_DECREMENT; break;
             case TOKEN_SQRT: op = ML_OP_SQRT; break;
             default: op = ML_OP_ABS; break;
             }
@@ -509,6 +513,29 @@ static MlNodeId parse_postfix(Parser *parser)
                 node->begin = left_begin;
             }
             left = member;
+            continue;
+        }
+        if (token->kind == TOKEN_INCREMENT || token->kind == TOKEN_DECREMENT)
+        {
+            const MlAst *left_node = ml_ast_get(parser->arena, left);
+            if (!left_node || !is_lvalue(left_node))
+            {
+                fail(parser, ML_PARSE_SYNTAX_ERROR);
+                left = 0;
+                break;
+            }
+            parser->position++;
+            MlNodeId postfix = new_node(parser, ML_AST_UNARY,
+                                        left_node->begin, token->end);
+            node = node_mut(parser, postfix);
+            if (node)
+            {
+                node->op = token->kind == TOKEN_INCREMENT ?
+                           ML_OP_INCREMENT : ML_OP_DECREMENT;
+                node->flags = 1u;
+            }
+            append_child(parser, postfix, left);
+            left = postfix;
             continue;
         }
 
