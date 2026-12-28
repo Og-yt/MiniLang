@@ -1041,6 +1041,124 @@ static MlNodeId parse_return(Parser *parser)
     return result;
 }
 
+static MlNodeId parse_struct_member(Parser *parser)
+{
+    const Token *start = peek(parser, 0);
+    MlNodeId result = new_node(parser, ML_AST_STRUCT_MEMBER, start->begin, start->end);
+    MlNodeId type = parse_type(parser);
+
+    if (!at(parser, TOKEN_IDENTIFIER))
+    {
+        fail(parser, ML_PARSE_SYNTAX_ERROR);
+        return 0;
+    }
+
+    const Token *name = peek(parser, 0);
+    parser->position++;
+    MlAst *member = node_mut(parser, result);
+    if (member)
+    {
+        member->text = name->text;
+        member->text_length = name->length;
+    }
+    append_child(parser, result, type);
+    if (!take(parser, TOKEN_SEMICOLON))
+    {
+        return 0;
+    }
+    member = node_mut(parser, result);
+    if (member)
+    {
+        member->end = parser->tokens[parser->position - 1].end;
+    }
+    return result;
+}
+
+static MlNodeId parse_struct_declaration(Parser *parser)
+{
+    const Token *start = peek(parser, 0);
+    MlNodeId result;
+    parser->position++;
+    result = new_node(parser, ML_AST_STRUCT_DECLARATION, start->begin, start->end);
+    if (at(parser, TOKEN_IDENTIFIER))
+    {
+        const Token *name = peek(parser, 0);
+        parser->position++;
+        MlAst *node = node_mut(parser, result);
+        if (node)
+        {
+            node->text = name->text;
+            node->text_length = name->length;
+        }
+    }
+    if (!take(parser, TOKEN_LBRACE))
+    {
+        return 0;
+    }
+    while (!at(parser, TOKEN_RBRACE) && !at(parser, TOKEN_EOF))
+    {
+        append_child(parser, result, parse_struct_member(parser));
+        if (parser->error != ML_PARSE_OK)
+        {
+            return 0;
+        }
+    }
+    if (!take(parser, TOKEN_RBRACE))
+    {
+        return 0;
+    }
+    MlAst *node = node_mut(parser, result);
+    if (node && parser->position)
+    {
+        node->end = parser->tokens[parser->position - 1].end;
+    }
+    return result;
+}
+
+static MlNodeId parse_typedef(Parser *parser)
+{
+    const Token *start = peek(parser, 0);
+    MlNodeId result;
+    MlNodeId declaration;
+    MlAst *node;
+
+    parser->position++;
+    result = new_node(parser, ML_AST_TYPEDEF, start->begin, start->end);
+    if (is_word(peek(parser, 0), "struct"))
+    {
+        declaration = parse_struct_declaration(parser);
+    }
+    else
+    {
+        declaration = parse_type(parser);
+    }
+    append_child(parser, result, declaration);
+
+    if (!at(parser, TOKEN_IDENTIFIER))
+    {
+        fail(parser, ML_PARSE_SYNTAX_ERROR);
+        return 0;
+    }
+    const Token *alias = peek(parser, 0);
+    parser->position++;
+    node = node_mut(parser, result);
+    if (node)
+    {
+        node->text = alias->text;
+        node->text_length = alias->length;
+    }
+    if (!take(parser, TOKEN_SEMICOLON))
+    {
+        return 0;
+    }
+    node = node_mut(parser, result);
+    if (node)
+    {
+        node->end = parser->tokens[parser->position - 1].end;
+    }
+    return result;
+}
+
 static MlNodeId parse_statement(Parser *parser)
 {
     const Token *token = peek(parser, 0);
@@ -1138,13 +1256,20 @@ MlNodeId ml_parser_parse(Parser *parser)
     {
         append_child(parser, program, parse_import(parser));
     }
-    while (parser->error == ML_PARSE_OK && at(parser, TOKEN_FN))
+    while (parser->error == ML_PARSE_OK && !at(parser, TOKEN_EOF))
     {
-        append_child(parser, program, parse_function(parser));
-    }
-    if (parser->error == ML_PARSE_OK && !at(parser, TOKEN_EOF))
-    {
-        fail(parser, ML_PARSE_SYNTAX_ERROR);
+        if (is_word(peek(parser, 0), "typedef"))
+        {
+            append_child(parser, program, parse_typedef(parser));
+        }
+        else if (at(parser, TOKEN_FN))
+        {
+            append_child(parser, program, parse_function(parser));
+        }
+        else
+        {
+            fail(parser, ML_PARSE_SYNTAX_ERROR);
+        }
     }
     node = node_mut(parser, program);
     if (node && parser->token_count)

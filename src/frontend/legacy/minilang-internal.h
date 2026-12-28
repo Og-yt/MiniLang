@@ -10,6 +10,7 @@ typedef enum
     TOKEN_INTEGER,
     TOKEN_DOUBLE,
     TOKEN_STRING,
+    TOKEN_BOOL,
     TOKEN_SYMBOL,
     TOKEN_EOF
 } TokenKind;

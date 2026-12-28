@@ -10,7 +10,7 @@ int parser_enter_nesting(Parser *parser)
         return 0;
     }
 
-    if (parser->depth >= 256)
+    if (parser->depth >= 256) // Maximum nesting depth reached
     {
         parser->error = PARSE_DEPTH;
         return 0;

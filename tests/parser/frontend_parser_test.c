@@ -244,6 +244,55 @@ static void test_increment_decrement(void)
     ml_ast_arena_destroy(&arena);
 }
 
+static void test_typedef_struct(void)
+{
+    const Token tokens[] = {
+        TOKEN(TOKEN_IDENTIFIER, "typedef"), TOKEN(TOKEN_IDENTIFIER, "struct"),
+        TOKEN(TOKEN_IDENTIFIER, "Point"), TOKEN(TOKEN_LBRACE, "{"),
+        TOKEN(TOKEN_IDENTIFIER, "i32"), TOKEN(TOKEN_IDENTIFIER, "x"),
+        TOKEN(TOKEN_SEMICOLON, ";"), TOKEN(TOKEN_IDENTIFIER, "i32"),
+        TOKEN(TOKEN_IDENTIFIER, "y"), TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_RBRACE, "}"), TOKEN(TOKEN_IDENTIFIER, "Point"),
+        TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_IDENTIFIER, "typedef"), TOKEN(TOKEN_IDENTIFIER, "struct"),
+        TOKEN(TOKEN_LBRACE, "{"), TOKEN(TOKEN_IDENTIFIER, "i32"),
+        TOKEN(TOKEN_IDENTIFIER, "value"), TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_RBRACE, "}"), TOKEN(TOKEN_IDENTIFIER, "Value"),
+        TOKEN(TOKEN_SEMICOLON, ";"), END_TOKEN};
+    MlAstArena arena = {0};
+    Parser parser;
+    ml_parser_init(&parser, tokens, sizeof(tokens) / sizeof(tokens[0]), &arena);
+
+    MlNodeId root_id = ml_parser_parse(&parser);
+    const MlAst *root = ml_ast_get(&arena, root_id);
+    const MlAst *alias = child(&arena, root, 0);
+    const MlAst *structure = child(&arena, alias, 0);
+    const MlAst *first_member = child(&arena, structure, 0);
+    const MlAst *second_member = child(&arena, structure, 1);
+    const MlAst *anonymous_alias = child(&arena, root, 1);
+    const MlAst *anonymous_structure = child(&arena, anonymous_alias, 0);
+    const MlAst *anonymous_member = child(&arena, anonymous_structure, 0);
+
+    assert(parser.error == ML_PARSE_OK);
+    assert(root && child_count(&arena, root) == 2);
+    assert(alias->kind == ML_AST_TYPEDEF);
+    assert(alias->text_length == 5);
+    assert(structure->kind == ML_AST_STRUCT_DECLARATION);
+    assert(structure->text_length == 5);
+    assert(child_count(&arena, structure) == 2);
+    assert(first_member->kind == ML_AST_STRUCT_MEMBER);
+    assert(first_member->text_length == 1 && first_member->text[0] == 'x');
+    assert(child(&arena, first_member, 0)->kind == ML_AST_TYPE);
+    assert(second_member->kind == ML_AST_STRUCT_MEMBER);
+    assert(second_member->text_length == 1 && second_member->text[0] == 'y');
+    assert(anonymous_alias->kind == ML_AST_TYPEDEF);
+    assert(anonymous_structure->kind == ML_AST_STRUCT_DECLARATION);
+    assert(anonymous_structure->text_length == 0);
+    assert(anonymous_member->kind == ML_AST_STRUCT_MEMBER);
+    assert(anonymous_member->text_length == 5);
+    ml_ast_arena_destroy(&arena);
+}
+
 int main(void)
 {
     test_function_and_precedence();
@@ -252,6 +301,7 @@ int main(void)
     test_postfix_binds_before_prefix();
     test_increment_decrement();
     test_nesting_limit();
+    test_typedef_struct();
     puts("Frontend parser tests passed.");
     return 0;
 }

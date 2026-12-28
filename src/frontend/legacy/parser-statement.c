@@ -249,7 +249,7 @@ static Node *statement_inner(Parser *parser)
         return result;
     }
 
-    if (at(parser, "let") || at(parser, "int") || at(parser, "string") || at(parser, "double"))
+    if (at(parser, "let") || at(parser, "int") || at(parser, "string") || at(parser, "double") || at(parser, "bool"))
     {
         return declaration(parser);
     }

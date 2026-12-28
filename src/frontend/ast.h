@@ -35,7 +35,14 @@ typedef enum
     ML_AST_INDEX,
     ML_AST_MEMBER,
     ML_AST_BINARY,
-    ML_AST_UNARY
+    ML_AST_UNARY,
+
+    // structure-related AST nodes
+    ML_AST_STRUCT_DECLARATION,
+    ML_AST_TYPEDEF,
+    ML_AST_STRUCT_MEMBER,
+    ML_AST_ADDRESS,
+    ML_AST_DEREFERENCE,
 } MlAstKind;
 
 typedef enum

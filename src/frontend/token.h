@@ -76,4 +76,19 @@ typedef struct
     uint32_t end;
 } Token;
 
+typedef struct MlStructMember
+{
+    const char *name;
+    TokenKind type;
+    uint32_t offset;
+} MlStructMember;
+
+typedef struct MlStructType
+{
+    const char *name;
+    MlStructMember *members;
+    size_t member_count;
+    size_t size;
+} MlStructType;
+
 #endif

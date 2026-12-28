@@ -5,7 +5,8 @@ Statement   = Declaration
             | IfStatement
             | WhileStatement
             | Function
-            | ReturnStatement ;
+            | ReturnStatement
+            | typedef_decl ;
 
 Expression  = Term { ("+" | "-") Term } ;
 
@@ -18,3 +19,15 @@ Unary       = "[/2]" Unary
 Primary     = Number
             | Identifier
             | "(" Expression ")" ;
+
+typedef_decl
+    = "typedef" struct_decl identifier ";"
+    | "typedef" type identifier ";"
+
+struct_decl
+    = "struct" identifier? "{"
+        { struct_member }
+    "}"
+
+struct_member
+    = type identifier ";"
