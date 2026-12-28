@@ -1,8 +1,6 @@
 #ifndef MINILANG_INTERNAL_H
 #define MINILANG_INTERNAL_H
 
-#include <windows.h>
-
 #include <stddef.h>
 #include <stdio.h>
 
@@ -77,6 +75,8 @@ typedef CParser *PCParser;
 
 typedef FILE *PFILE;
 typedef PFILE F3IO;
+
+typedef const char *PCSTR;
 
 int parser_enter_nesting(PParser parser);
 void *parser_allocate(PParser parser, size_t size);
