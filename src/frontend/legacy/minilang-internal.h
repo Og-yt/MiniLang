@@ -22,7 +22,7 @@ typedef struct
     size_t length;
     const char *value;
     size_t value_length;
-} Token;
+} Token, *PToken;
 
 typedef struct Node
 {
@@ -33,15 +33,12 @@ typedef struct Node
     struct Node *last;   // 40
     struct Node *next;   // 48
     struct Node *parent; // 56
-} Node;
-
-typedef const Node CNode;
-typedef CNode *PCNode;
+} Node, *PNode;
 
 typedef struct Allocation
 {
     struct Allocation *next;
-} Allocation;
+} Allocation, *PAllocation;
 
 typedef enum
 {
@@ -65,7 +62,14 @@ typedef struct
     size_t memory_limit;     // 64
     Allocation *allocations; // 72
     ParseError error;        // 80
-} Parser;
+} Parser, *PParser;
+
+typedef const Token CToken;
+typedef CToken *PCToken;
+typedef const Node CNode;
+typedef CNode *PCNode;
+typedef const Parser CParser;
+typedef CParser *PCParser;
 
 int parser_enter_nesting(Parser *parser);
 void *parser_allocate(Parser *parser, size_t size);
