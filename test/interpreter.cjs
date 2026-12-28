@@ -223,5 +223,32 @@ expectOutput(
     'import "String"; print(strrchr("az", 128512)); print(strrev("a\\0b"));',
     "-1\nb\0a\n"
 );
-
+expectOutput(
+    `typedef struct { int x; int y; } Point;
+     Point origin = {0, 0};
+     Point point = {3, 4};
+     point.y = point.x + point.y;
+     print(origin); print(point.x); print(point);`,
+    "Point { x: 0, y: 0 }\n3\nPoint { x: 3, y: 7 }\n"
+);
+expectOutput(
+    'typedef struct { int value; } Number; Number first = {1}; Number second = first; second.value = 2; print(first.value); print(second.value);',
+    "1\n2\n"
+);
+expectOutput(
+    'typedef struct { bool active; double scale; } Settings; Settings s = {true, 1.5}; print(s.active); print(s.scale);',
+    "True\n1.5\n"
+);
+expectOutput(
+    'import "String"; typedef struct { string name; bool enabled; } Config; Config c = {"worker", true}; print(c); print(c.name);',
+    "Config { name: worker, enabled: True }\nworker\n"
+);
+expectError(
+    'typedef struct { int value; } Number; Number n = {true};',
+    "Runtime error: field 'value' must be int"
+);
+expectError(
+    'typedef struct { int value; } Number; Number n = {1}; print(n.missing);',
+    "Runtime error: struct has no field 'missing'"
+);
 console.log("MiniLang interpreter tests passed.");

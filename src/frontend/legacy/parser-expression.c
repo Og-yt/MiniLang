@@ -131,29 +131,33 @@ static Node *atom(Parser *parser)
             return function_call(parser, token);
         }
 
-        Node *variable = node(parser, "variable", token->text, token->length);
-        if (!at(parser, "["))
+        Node *result = node(parser, "variable", token->text, token->length);
+        while (parser->error == PARSE_OK && (at(parser, ".") || at(parser, "[")))
         {
-            if (at(parser, "++") || at(parser, "--"))
+            if (at(parser, "."))
             {
-                const char *op = at(parser, "++") ? "PostIncrement" : "PostDecrement";
                 parser->position++;
-                Node *result = node(parser, "unary", op, strlen(op));
-                add_child(result, variable);
-                return result;
+                Token *field = identifier(parser);
+                if (!field)
+                {
+                    return NULL;
+                }
+                Node *member = node(parser, "member", field->text, field->length);
+                add_child(member, result);
+                result = member;
             }
-            return variable;
-        }
-
-        parser->position++;
-
-        Node *result = node(parser, "index", NULL, 0);
-        add_child(result, variable);
-        add_child(result, expression(parser));
-
-        if (!consume(parser, "]"))
-        {
-            return NULL;
+            else
+            {
+                parser->position++;
+                Node *index = node(parser, "index", NULL, 0);
+                add_child(index, result);
+                add_child(index, expression(parser));
+                if (!consume(parser, "]"))
+                {
+                    return NULL;
+                }
+                result = index;
+            }
         }
 
         if (at(parser, "++") || at(parser, "--"))

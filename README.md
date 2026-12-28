@@ -5,7 +5,7 @@ C interpreter.
 
 Install Node.js and Clang, then run:
 
-```powershell
+```ps1
 npm install
 npm start
 ```
@@ -29,7 +29,7 @@ the operating system, C library, or Electron process.
 The C parser reads UTF-8 MiniLang source from standard input and writes a JSON
 AST. Build and run it on Windows with Clang:
 
-```powershell
+```ps1
 npm run build
 cmd /c "node_modules\.cache\minilang\codegen.exe --parse < examples\factorial.mini"
 node test\parser.cjs node_modules\.cache\minilang\codegen.exe
@@ -115,7 +115,7 @@ assignment, `print`, `if`/`else`, `while`, and `for` loops. Integer arrays
 (`Array<int>`) and string functions require their respective imports:
 `import "Array";` and `import "String";`.
 
-```text
+```swift
 let count = 3;
 while (count > 0) {
     print(count);
@@ -125,7 +125,7 @@ while (count > 0) {
 
 Functions are values with typed parameters and a typed return value:
 
-```text
+```swift
 let add = func (int: a, int: b) -> int {
     return a + b;
 };
@@ -139,3 +139,26 @@ must reach a `return` of the declared type. Function calls have isolated
 variable environments: parameters and local variables are available, but
 variables and functions outside the call are not. String literals and string
 operations still require `import "String";`.
+
+Struct types can be declared with `typedef struct`. Fields support `int`,
+`double`, `bool`, and `string`; initialize fields in declaration order, then
+read or assign them with member access. Printing a struct displays its type
+name and field values.
+
+```cpp
+typedef struct {
+    int x;
+    int y;
+} Point;
+
+Point origin = {0, 0};
+Point point = {3, 4};
+point.y = point.x + point.y;
+
+print(origin);
+print(point.x);
+print(point);
+```
+
+Save and run [`examples/struct.mini`](examples/struct.mini) in the editor, or
+pass it to `codegen.exe --run`.

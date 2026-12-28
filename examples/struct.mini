@@ -1,0 +1,11 @@
+typedef struct {
+    int x;
+    int y;
+    int z;
+} Point;
+
+Point point = {3, 4, 5};
+point.y = point.x + point.y + point.;
+
+print(point.x);
+print(point);

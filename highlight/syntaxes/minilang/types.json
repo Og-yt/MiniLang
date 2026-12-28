@@ -2,7 +2,7 @@
     "patterns": [
         {
             "name": "constant.language.boolean.mini",
-            "match": "(?<![\\p{L}\\p{N}_])(const|int|string|char|bool|Array|double|long64|double64)(?![\\p{L}\\p{N}_])"
+            "match": "(?<![\\p{L}\\p{N}_])(const|int|string|char|bool|Array|double|long64|double64|typedef|struct)(?![\\p{L}\\p{N}_])"
         }
     ]
 }

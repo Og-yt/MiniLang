@@ -14,6 +14,7 @@ export type Value =
     | { kind: "bool"; value: boolean }
     | { kind: "string"; value: string }
     | { kind: "array"; value: bigint[] }
+    | { kind: "struct"; name: string; fields: { name: string; value: Value }[] }
     | { kind: "function"; parameters: unknown[]; returnType: "int" | "double" | "string"; body: unknown[] };
 
 const sourceLimit = 16 * 1024 * 1024;
@@ -51,6 +52,22 @@ function parseValue(value: unknown): Value {
         case "array":
             if (!Array.isArray(data)) return invalidOutput();
             return { kind, value: data.map(parseInteger) };
+        case "struct": {
+            if (!Array.isArray(data) || data.length !== 2 ||
+                typeof data[0] !== "string" || !Array.isArray(data[1])) {
+                return invalidOutput();
+            }
+
+            const fields = data[1].map((field): { name: string; value: Value } => {
+                if (!Array.isArray(field) || field.length !== 2 || typeof field[0] !== "string") {
+                    return invalidOutput();
+                }
+
+                return { name: field[0], value: parseValue(field[1]) };
+            });
+            
+            return { kind, name: data[0], fields };
+        }
         default:
             return invalidOutput();
     }
@@ -111,6 +128,9 @@ export function formatValue(value: Value): string {
             return value.value;
         case "array":
             return `[${value.value.map(item => item.toString()).join(",")}]`;
+        case "struct":
+            return `${value.name} { ${value.fields.map(field =>
+                `${field.name}: ${formatValue(field.value)}`).join(", ")} }`;
         case "function":
             throw new MiniLangError("Runtime error: cannot print a function");
     }

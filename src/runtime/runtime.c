@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef enum { V_NONE, V_INT, V_DOUBLE, V_BOOL, V_STRING, V_ARRAY, V_FUNCTION } Kind;
+typedef enum { V_NONE, V_INT, V_DOUBLE, V_BOOL, V_STRING, V_ARRAY, V_FUNCTION, V_STRUCT } Kind;
 
 typedef struct
 {
@@ -30,6 +30,8 @@ typedef struct
     const Node *node;
 } Function;
 
+typedef struct Structure Structure;
+
 typedef struct
 {
     Kind kind;
@@ -41,8 +43,17 @@ typedef struct
         String *string;
         Array *array;
         Function *function;
+        Structure *structure;
     } as;
 } Value;
+
+struct Structure
+{
+    size_t refs;
+    const Node *definition;
+    Value *fields;
+    size_t field_count;
+};
 
 typedef struct Variable
 {
@@ -67,6 +78,7 @@ typedef struct
     size_t output_bytes;
     size_t memory_used;
     size_t memory_limit;
+    const Node *program;
 } Runtime;
 
 typedef union
@@ -151,6 +163,8 @@ static Value retain(Value value)
         value.as.array->refs++;
     else if (value.kind == V_FUNCTION)
         value.as.function->refs++;
+    else if (value.kind == V_STRUCT)
+        value.as.structure->refs++;
     return value;
 }
 
@@ -168,6 +182,13 @@ static void release(Runtime *rt, Value value)
     }
     else if (value.kind == V_FUNCTION && --value.as.function->refs == 0)
         release_memory(rt, value.as.function);
+    else if (value.kind == V_STRUCT && --value.as.structure->refs == 0)
+    {
+        for (size_t i = 0; i < value.as.structure->field_count; i++)
+            release(rt, value.as.structure->fields[i]);
+        release_memory(rt, value.as.structure->fields);
+        release_memory(rt, value.as.structure);
+    }
 }
 
 static Value allocate_string(Runtime *rt, size_t length)
@@ -213,6 +234,72 @@ static Value make_array(Runtime *rt, size_t length)
     array->length = length;
     array->refs = 1;
     return (Value){.kind = V_ARRAY, .as.array = array};
+}
+
+static const Node *struct_definition(Runtime *rt, const Node *type)
+{
+    if (!type || !type->value)
+        return NULL;
+    for (const Node *item = rt->program->first; item; item = item->next)
+        if (is_kind(item, "typedef") && item->value_length == type->value_length &&
+            memcmp(item->value, type->value, type->value_length) == 0)
+            return item;
+    return NULL;
+}
+
+static const Node *struct_fields(const Node *definition)
+{
+    return definition && definition->first ? definition->first->first : NULL;
+}
+
+static const Node *find_struct_field(const Node *definition, const Node *name, size_t *index)
+{
+    size_t current = 0;
+    for (const Node *field = struct_fields(definition); field; field = field->next, current++)
+    {
+        if (field->value_length == name->value_length &&
+            memcmp(field->value, name->value, name->value_length) == 0)
+        {
+            if (index)
+                *index = current;
+            return field;
+        }
+    }
+    return NULL;
+}
+
+static Value clone_structure(Runtime *rt, Value value)
+{
+    Structure *copy = memory(rt, sizeof(*copy));
+    if (!copy)
+        return none();
+    copy->field_count = value.as.structure->field_count;
+    copy->definition = value.as.structure->definition;
+    copy->refs = 1;
+    if (copy->field_count > SIZE_MAX / sizeof(*copy->fields))
+    {
+        release_memory(rt, copy);
+        fail(rt, "Error: out of memory");
+        return none();
+    }
+    copy->fields = memory(rt, copy->field_count * sizeof(*copy->fields));
+    if (!copy->fields)
+    {
+        release_memory(rt, copy);
+        return none();
+    }
+    for (size_t i = 0; i < copy->field_count; i++)
+        copy->fields[i] = retain(value.as.structure->fields[i]);
+    return (Value){.kind = V_STRUCT, .as.structure = copy};
+}
+
+static int field_type_matches(const Node *field, Value value)
+{
+    const Node *type = field ? field->first : NULL;
+    return (is_value(type, "int") && value.kind == V_INT) ||
+           (is_value(type, "double") && value.kind == V_DOUBLE) ||
+           (is_value(type, "string") && value.kind == V_STRING) ||
+           (is_value(type, "bool") && value.kind == V_BOOL);
 }
 
 static Variable *lookup(Environment *env, const Node *name)
@@ -338,6 +425,7 @@ static int same_value(Value a, Value b)
         return a.as.array->length == b.as.array->length &&
                memcmp(a.as.array->data, b.as.array->data, a.as.array->length * sizeof(int64_t)) == 0;
     case V_FUNCTION: return a.as.function == b.as.function;
+    case V_STRUCT: return a.as.structure == b.as.structure;
     default: return 0;
     }
 }
@@ -644,6 +732,24 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
         release(rt, b);
         return result;
     }
+    if (is_kind(node, "member"))
+    {
+        Value base = evaluate(rt, env, node->first);
+        Value result = none();
+        if (!rt->failed && base.kind != V_STRUCT)
+            fail(rt, "Runtime error: member access requires a struct");
+        else if (!rt->failed)
+        {
+            size_t index = 0;
+            if (!find_struct_field(base.as.structure->definition, node, &index))
+                fail(rt, "Runtime error: struct has no field '%.*s'",
+                     (int)node->value_length, node->value);
+            else
+                result = retain(base.as.structure->fields[index]);
+        }
+        release(rt, base);
+        return result;
+    }
     if (is_kind(node, "length") || is_kind(node, "stringLength") ||
         is_kind(node, "stringCompare") || is_kind(node, "stringConcat") ||
         is_kind(node, "stringReverse") || is_kind(node, "stringReverseCharacter"))
@@ -796,6 +902,103 @@ static void json_string(FILE *output, const char *text, size_t length)
     fputc('"', output);
 }
 
+static size_t formatted_value_size(Value value)
+{
+    size_t size = 0;
+    if (value.kind == V_INT)
+        return (size_t)snprintf(NULL, 0, "%" PRId64, value.as.integer);
+    if (value.kind == V_DOUBLE)
+        return (size_t)snprintf(NULL, 0, "%.17g", value.as.number);
+    if (value.kind == V_BOOL)
+        return value.as.boolean ? 4 : 5;
+    if (value.kind == V_STRING)
+        return value.as.string->length;
+    if (value.kind == V_ARRAY)
+    {
+        size = 2;
+        for (size_t i = 0; i < value.as.array->length; i++)
+        {
+            size_t item_size = (size_t)snprintf(NULL, 0, "%" PRId64, value.as.array->data[i]);
+            if (item_size > SIZE_MAX - size - (i ? 1u : 0u))
+                return SIZE_MAX;
+            size += item_size + (i ? 1u : 0u);
+        }
+        return size;
+    }
+    if (value.kind == V_STRUCT)
+    {
+        const Node *definition = value.as.structure->definition;
+        size = definition->value_length + 5;
+        const Node *field = struct_fields(definition);
+        for (size_t i = 0; i < value.as.structure->field_count; i++, field = field->next)
+        {
+            size_t item_size = formatted_value_size(value.as.structure->fields[i]);
+            size_t extra = field->value_length + item_size + (i ? 2u : 0u) + 2u;
+            if (item_size == SIZE_MAX || extra > SIZE_MAX - size)
+                return SIZE_MAX;
+            size += extra;
+        }
+        return size;
+    }
+    return 0;
+}
+
+static void write_value_json(FILE *output, Value value)
+{
+    switch (value.kind)
+    {
+    case V_INT:
+        fprintf(output, "[\"int\",\"%" PRId64 "\"]", value.as.integer);
+        break;
+    case V_DOUBLE:
+        fputs("[\"double\",\"", output);
+        if (isnan(value.as.number)) fputs("NaN", output);
+        else if (isinf(value.as.number)) fputs(signbit(value.as.number) ? "-Infinity" : "Infinity", output);
+        else fprintf(output, "%.17g", value.as.number);
+        fputs("\"]", output);
+        break;
+    case V_BOOL:
+        fprintf(output, "[\"bool\",%s]", value.as.boolean ? "true" : "false");
+        break;
+    case V_STRING:
+        fputs("[\"string\",", output);
+        json_string(output, value.as.string->data, value.as.string->length);
+        fputc(']', output);
+        break;
+    case V_ARRAY:
+        fputs("[\"array\",[", output);
+        for (size_t i = 0; i < value.as.array->length; i++)
+        {
+            if (i) fputc(',', output);
+            fprintf(output, "\"%" PRId64 "\"", value.as.array->data[i]);
+        }
+        fputs("]]", output);
+        break;
+    case V_STRUCT:
+    {
+        const Node *definition = value.as.structure->definition;
+        const Node *field = struct_fields(definition);
+        fputs("[\"struct\",[", output);
+        json_string(output, definition->value, definition->value_length);
+        fputs(",[", output);
+        for (size_t i = 0; i < value.as.structure->field_count; i++, field = field->next)
+        {
+            if (i) fputc(',', output);
+            fputc('[', output);
+            json_string(output, field->value, field->value_length);
+            fputc(',', output);
+            write_value_json(output, value.as.structure->fields[i]);
+            fputc(']', output);
+        }
+        fputs("]]]", output);
+        break;
+    }
+    default:
+        fputs("null", output);
+        break;
+    }
+}
+
 static void print_value(Runtime *rt, Value value)
 {
     if (value.kind == V_FUNCTION)
@@ -829,6 +1032,16 @@ static void print_value(Runtime *rt, Value value)
                 break;
         }
     }
+    else if (value.kind == V_STRUCT)
+    {
+        size_t formatted_size = formatted_value_size(value);
+        if (formatted_size == SIZE_MAX)
+        {
+            fail(rt, "Runtime error: output exceeds 1 MiB limit");
+            return;
+        }
+        length = formatted_size + 1;
+    }
     if (length > 1024u * 1024u - rt->output_bytes)
     {
         fail(rt, "Runtime error: output exceeds 1 MiB limit");
@@ -837,39 +1050,12 @@ static void print_value(Runtime *rt, Value value)
     rt->output_bytes += length;
     if (!rt->first_output) fputc(',', rt->output);
     rt->first_output = 0;
-    switch (value.kind)
+    if (value.kind == V_NONE)
     {
-    case V_INT:
-        fprintf(rt->output, "[\"int\",\"%" PRId64 "\"]", value.as.integer);
-        break;
-    case V_DOUBLE:
-        fputs("[\"double\",\"", rt->output);
-        if (isnan(value.as.number)) fputs("NaN", rt->output);
-        else if (isinf(value.as.number)) fputs(signbit(value.as.number) ? "-Infinity" : "Infinity", rt->output);
-        else fprintf(rt->output, "%.17g", value.as.number);
-        fputs("\"]", rt->output);
-        break;
-    case V_BOOL:
-        fprintf(rt->output, "[\"bool\",%s]", value.as.boolean ? "true" : "false");
-        break;
-    case V_STRING:
-        fputs("[\"string\",", rt->output);
-        json_string(rt->output, value.as.string->data, value.as.string->length);
-        fputc(']', rt->output);
-        break;
-    case V_ARRAY:
-        fputs("[\"array\",[", rt->output);
-        for (size_t i = 0; i < value.as.array->length; i++)
-        {
-            if (i) fputc(',', rt->output);
-            fprintf(rt->output, "\"%" PRId64 "\"", value.as.array->data[i]);
-        }
-        fputs("]]", rt->output);
-        break;
-    default:
         fail(rt, "Error: invalid output value");
-        break;
     }
+    else
+        write_value_json(rt->output, value);
     if (ferror(rt->output))
         fail(rt, "Error: could not write output");
 }
@@ -926,6 +1112,150 @@ static void array_declare(Runtime *rt, Environment *env, const Node *node)
     release_memory(rt, values);
 }
 
+static void struct_declare(Runtime *rt, Environment *env, const Node *node)
+{
+    const Node *type = node->first;
+    const Node *initializer = type ? type->next : NULL;
+    const Node *definition = struct_definition(rt, type);
+    if (!definition)
+    {
+        fail(rt, "Compile error: unknown struct type '%.*s'",
+             type ? (int)type->value_length : 0, type && type->value ? type->value : "");
+        return;
+    }
+    if (!is_kind(initializer, "structInitializer"))
+    {
+        if (lookup(env, node))
+        {
+            fail(rt, "Runtime error: variable '%.*s' is already declared",
+                 (int)node->value_length, node->value);
+            return;
+        }
+        Value value = evaluate(rt, env, initializer);
+        if (!rt->failed && value.kind != V_STRUCT)
+            fail(rt, "Runtime error: initializer for '%.*s' must be a struct",
+                 (int)type->value_length, type->value);
+        else if (!rt->failed && value.as.structure->definition != definition)
+            fail(rt, "Runtime error: initializer must have type '%.*s'",
+                 (int)type->value_length, type->value);
+        if (!rt->failed)
+        {
+            Value copy = clone_structure(rt, value);
+            if (!rt->failed)
+            {
+                bind(rt, env, node, copy);
+                release(rt, copy);
+            }
+        }
+        release(rt, value);
+        return;
+    }
+
+    size_t field_count = 0, initializer_count = 0;
+    for (const Node *field = struct_fields(definition); field; field = field->next)
+        field_count++;
+    for (const Node *item = initializer ? initializer->first : NULL; item; item = item->next)
+        initializer_count++;
+    if (field_count != initializer_count)
+    {
+        fail(rt, "Runtime error: struct '%.*s' expects %zu initializers",
+             (int)type->value_length, type->value, field_count);
+        return;
+    }
+    if (lookup(env, node))
+    {
+        fail(rt, "Runtime error: variable '%.*s' is already declared",
+             (int)node->value_length, node->value);
+        return;
+    }
+
+    Structure *structure = memory(rt, sizeof(*structure));
+    if (!structure)
+        return;
+    structure->refs = 1;
+    structure->definition = definition;
+    structure->field_count = field_count;
+    if (field_count > SIZE_MAX / sizeof(*structure->fields))
+    {
+        release_memory(rt, structure);
+        fail(rt, "Error: out of memory");
+        return;
+    }
+    structure->fields = memory(rt, field_count * sizeof(*structure->fields));
+    if (!structure->fields)
+    {
+        release_memory(rt, structure);
+        return;
+    }
+
+    const Node *field = struct_fields(definition);
+    const Node *value_node = initializer->first;
+    size_t initialized = 0;
+    while (field && value_node && !rt->failed)
+    {
+        Value value = evaluate(rt, env, value_node);
+        if (!rt->failed && !field_type_matches(field, value))
+            fail(rt, "Runtime error: field '%.*s' must be %.*s",
+                 (int)field->value_length, field->value,
+                 (int)field->first->value_length, field->first->value);
+        if (!rt->failed)
+        {
+            structure->fields[initialized++] = retain(value);
+        }
+        release(rt, value);
+        field = field->next;
+        value_node = value_node->next;
+    }
+    if (rt->failed)
+    {
+        structure->field_count = initialized;
+        release(rt, (Value){.kind = V_STRUCT, .as.structure = structure});
+        return;
+    }
+
+    bind(rt, env, node, (Value){.kind = V_STRUCT, .as.structure = structure});
+    release(rt, (Value){.kind = V_STRUCT, .as.structure = structure});
+}
+
+static void assign_member(Runtime *rt, Environment *env, const Node *node)
+{
+    const Node *target = node->first;
+    const Node *base = target ? target->first : NULL;
+    const Node *field_name = target;
+    Value value = evaluate(rt, env, node->first->next);
+    Variable *variable = !rt->failed && is_kind(base, "variable") ? lookup(env, base) : NULL;
+    size_t index = 0;
+    const Node *field = NULL;
+
+    if (!rt->failed && !variable)
+        fail(rt, "Runtime error: assignment target must be a struct variable");
+    else if (!rt->failed && variable->value.kind != V_STRUCT)
+        fail(rt, "Runtime error: member access requires a struct");
+    else if (!rt->failed &&
+             !(field = find_struct_field(variable->value.as.structure->definition, field_name, &index)))
+        fail(rt, "Runtime error: struct has no field '%.*s'",
+             (int)field_name->value_length, field_name->value);
+    else if (!rt->failed && !field_type_matches(field, value))
+        fail(rt, "Runtime error: field '%.*s' must be %.*s",
+             (int)field->value_length, field->value,
+             (int)field->first->value_length, field->first->value);
+
+    if (!rt->failed)
+    {
+        Value copy = clone_structure(rt, variable->value);
+        if (!rt->failed)
+        {
+            release(rt, copy.as.structure->fields[index]);
+            copy.as.structure->fields[index] = retain(value);
+            release(rt, variable->value);
+            variable->value = copy;
+        }
+        else
+            release(rt, copy);
+    }
+    release(rt, value);
+}
+
 static int execute_statement(Runtime *rt, Environment *env, const Node *node, Value *returned)
 {
     if (!enter(rt)) return 0;
@@ -945,7 +1275,16 @@ static int execute_statement(Runtime *rt, Environment *env, const Node *node, Va
         {
             if (variable)
                 fail(rt, "Runtime error: variable '%.*s' is already declared", (int)node->value_length, node->value);
-            else bind(rt, env, node, value);
+            else
+            {
+                Value stored = value.kind == V_STRUCT ? clone_structure(rt, value) : value;
+                if (!rt->failed)
+                {
+                    bind(rt, env, node, stored);
+                    if (value.kind == V_STRUCT)
+                        release(rt, stored);
+                }
+            }
         }
         else if (!rt->failed)
         {
@@ -953,12 +1292,24 @@ static int execute_statement(Runtime *rt, Environment *env, const Node *node, Va
                 fail(rt, "Runtime error: assignment to undefined variable '%.*s'", (int)node->value_length, node->value);
             else
             {
+                Value replacement = value.kind == V_STRUCT ? clone_structure(rt, value) : retain(value);
+                if (rt->failed)
+                {
+                    release(rt, replacement);
+                    release(rt, value);
+                    rt->depth--;
+                    return 0;
+                }
                 release(rt, variable->value);
-                variable->value = retain(value);
+                variable->value = replacement;
             }
         }
         release(rt, value);
     }
+    else if (is_kind(node, "structDeclare"))
+        struct_declare(rt, env, node);
+    else if (is_kind(node, "memberAssign"))
+        assign_member(rt, env, node);
     else if (is_kind(node, "arrayDeclare"))
         array_declare(rt, env, node);
     else if (is_kind(node, "arrayAssign"))
@@ -1060,7 +1411,7 @@ static int execute_statement(Runtime *rt, Environment *env, const Node *node, Va
 static int statements(Runtime *rt, Environment *env, const Node *first, Value *returned)
 {
     for (const Node *node = first; node && !rt->failed; node = node->next)
-        if (execute_statement(rt, env, node, returned))
+        if (!is_kind(node, "typedef") && execute_statement(rt, env, node, returned))
             return 1;
     return 0;
 }
@@ -1083,9 +1434,16 @@ static int valid_shape(const Node *node)
         has_value = 1;
     }
     else if (is_kind(node, "declare") || is_kind(node, "assign") ||
-             is_kind(node, "parameter") || is_kind(node, "unary"))
+             is_kind(node, "parameter") || is_kind(node, "unary") ||
+             is_kind(node, "member") || is_kind(node, "typedef") ||
+             is_kind(node, "field"))
     {
         arity = 1;
+        has_value = 1;
+    }
+    else if (is_kind(node, "structDeclare") || is_kind(node, "memberAssign"))
+    {
+        arity = 2;
         has_value = 1;
     }
     else if (is_kind(node, "return") || is_kind(node, "print") || is_kind(node, "length") ||
@@ -1103,6 +1461,8 @@ static int valid_shape(const Node *node)
         arity = 3;
     else if (is_kind(node, "for"))
         arity = 4;
+    else if (is_kind(node, "struct") || is_kind(node, "structInitializer"))
+        arity = -1;
     else
         return 0;
     if (has_value && !node->value)
@@ -1127,7 +1487,8 @@ static int valid_shape(const Node *node)
 
 int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory_limit)
 {
-    Runtime rt = {.output = output, .errors = errors, .first_output = 1, .memory_limit = memory_limit};
+    Runtime rt = {.output = output, .errors = errors, .first_output = 1,
+                  .memory_limit = memory_limit, .program = root};
     if (!is_kind(root, "program"))
     {
         fail(&rt, "Error: invalid runtime AST");
@@ -1176,6 +1537,49 @@ int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory
         fail(&rt, "Compile error: Array requires import \"Array\"");
     else if (uses_string && !has_string)
         fail(&rt, "Compile error: String requires import \"String\"");
+    if (rt.failed) return 1;
+    for (const Node *definition = root->first; definition; definition = definition->next)
+    {
+        if (!is_kind(definition, "typedef"))
+            continue;
+        if (!is_kind(definition->first, "struct"))
+        {
+            fail(&rt, "Compile error: typedef must declare a struct");
+            break;
+        }
+        for (const Node *previous = root->first; previous != definition; previous = previous->next)
+        {
+            if (is_kind(previous, "typedef") &&
+                previous->value_length == definition->value_length &&
+                memcmp(previous->value, definition->value, definition->value_length) == 0)
+            {
+                fail(&rt, "Compile error: struct type '%.*s' is already declared",
+                     (int)definition->value_length, definition->value);
+                break;
+            }
+        }
+        for (const Node *field = struct_fields(definition); field && !rt.failed; field = field->next)
+        {
+            const Node *field_type = field->first;
+            if (!is_value(field_type, "int") && !is_value(field_type, "double") &&
+                !is_value(field_type, "string") && !is_value(field_type, "bool"))
+                fail(&rt, "Compile error: unsupported type '%.*s' for struct field '%.*s'",
+                     field_type ? (int)field_type->value_length : 0,
+                     field_type && field_type->value ? field_type->value : "",
+                     (int)field->value_length, field->value);
+            for (const Node *previous = struct_fields(definition); previous != field; previous = previous->next)
+                if (previous->value_length == field->value_length &&
+                    memcmp(previous->value, field->value, field->value_length) == 0)
+                {
+                    fail(&rt, "Compile error: duplicate field '%.*s' in struct '%.*s'",
+                         (int)field->value_length, field->value,
+                         (int)definition->value_length, definition->value);
+                    break;
+                }
+        }
+        if (rt.failed)
+            break;
+    }
     if (rt.failed) return 1;
     Environment env = {0};
     Value returned = none();

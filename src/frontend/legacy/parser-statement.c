@@ -3,6 +3,95 @@
 
 static Node *statement(Parser *parser);
 
+static Node *typedef_declaration(Parser *parser)
+{
+    parser->position++;
+    if (!consume(parser, "struct"))
+    {
+        return NULL;
+    }
+
+    Token *tag = NULL;
+    if (peek(parser, 0)->kind == TOKEN_IDENTIFIER && !token_is(peek(parser, 0), "int") &&
+        !token_is(peek(parser, 0), "double") && !token_is(peek(parser, 0), "string") &&
+        !token_is(peek(parser, 0), "bool"))
+    {
+        tag = identifier(parser);
+    }
+    if (!consume(parser, "{"))
+    {
+        return NULL;
+    }
+
+    Node *structure = node(parser, "struct", tag ? tag->text : NULL, tag ? tag->length : 0);
+    while (parser->error == PARSE_OK && !at(parser, "}"))
+    {
+        Token *type = identifier(parser);
+        Token *name = type ? identifier(parser) : NULL;
+        if (!type || !name || !consume(parser, ";"))
+        {
+            return NULL;
+        }
+
+        Node *field = node(parser, "field", name->text, name->length);
+        add_child(field, node(parser, "type", type->text, type->length));
+        add_child(structure, field);
+    }
+    if (!consume(parser, "}"))
+    {
+        return NULL;
+    }
+
+    Token *alias = identifier(parser);
+    if (!alias || !consume(parser, ";"))
+    {
+        return NULL;
+    }
+    Node *result = node(parser, "typedef", alias->text, alias->length);
+    add_child(result, structure);
+    return result;
+}
+
+static Node *struct_declaration(Parser *parser)
+{
+    Token *type = identifier(parser);
+    Token *name = type ? identifier(parser) : NULL;
+    if (!type || !name || !consume(parser, "="))
+    {
+        return NULL;
+    }
+
+    Node *initializer;
+    if (at(parser, "{"))
+    {
+        parser->position++;
+        initializer = node(parser, "structInitializer", NULL, 0);
+        if (!at(parser, "}"))
+        {
+            add_child(initializer, expression(parser));
+            while (parser->error == PARSE_OK && at(parser, ","))
+            {
+                parser->position++;
+                add_child(initializer, expression(parser));
+            }
+        }
+        if (!consume(parser, "}"))
+        {
+            return NULL;
+        }
+    }
+    else
+    {
+        initializer = expression(parser);
+    }
+    if (!consume(parser, ";"))
+        return NULL;
+    Node *result = node(parser, "structDeclare", name->text, name->length);
+    add_child(result, node(parser, "type", type->text, type->length));
+    add_child(result, initializer);
+    return result;
+}
+
 Node *block(Parser *parser)
 {
     if (!consume(parser, "{"))
@@ -122,11 +211,31 @@ static Node *assignment(Parser *parser, int semicolon)
         return NULL;
     }
 
+    Node *target = node(parser, "variable", name->text, name->length);
+    while (parser->error == PARSE_OK && at(parser, "."))
+    {
+        parser->position++;
+        Token *field = identifier(parser);
+        if (!field)
+        {
+            return NULL;
+        }
+        Node *member = node(parser, "member", field->text, field->length);
+        add_child(member, target);
+        target = member;
+    }
     int indexed = at(parser, "[");
 
-    Node *result = node(parser, indexed ? "arrayAssign" : "assign", name->text, name->length);
+    int member_target = strcmp(target->kind, "member") == 0;
+    Node *result = node(parser, indexed ? "arrayAssign" :
+                        member_target ? "memberAssign" : "assign", name->text, name->length);
     if (indexed)
     {
+        if (member_target)
+        {
+            parser->error = PARSE_SYNTAX;
+            return NULL;
+        }
         parser->position++;
 
         add_child(result, expression(parser));
@@ -170,6 +279,10 @@ static Node *assignment(Parser *parser, int semicolon)
         return NULL;
     }
 
+    if (member_target)
+    {
+        add_child(result, target);
+    }
     add_child(result, expression(parser));
     if (semicolon && !consume(parser, ";"))
     {
@@ -239,6 +352,11 @@ static Node *statement_inner(Parser *parser)
         return return_statement(parser);
     }
 
+    if (at(parser, "typedef"))
+    {
+        return typedef_declaration(parser);
+    }
+
     if (at(parser, "++") || at(parser, "--"))
     {
         Node *result = expression(parser);
@@ -257,6 +375,12 @@ static Node *statement_inner(Parser *parser)
     if (at(parser, "Array") && token_is(peek(parser, 1), "<"))
     {
         return array_declaration(parser);
+    }
+
+    if (peek(parser, 0)->kind == TOKEN_IDENTIFIER &&
+        peek(parser, 1)->kind == TOKEN_IDENTIFIER && token_is(peek(parser, 2), "="))
+    {
+        return struct_declaration(parser);
     }
 
     if (at(parser, "print"))

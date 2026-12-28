@@ -51,6 +51,19 @@ function parseValue(value) {
             if (!Array.isArray(data))
                 return invalidOutput();
             return { kind, value: data.map(parseInteger) };
+        case "struct": {
+            if (!Array.isArray(data) || data.length !== 2 ||
+                typeof data[0] !== "string" || !Array.isArray(data[1])) {
+                return invalidOutput();
+            }
+            const fields = data[1].map((field) => {
+                if (!Array.isArray(field) || field.length !== 2 || typeof field[0] !== "string") {
+                    return invalidOutput();
+                }
+                return { name: field[0], value: parseValue(field[1]) };
+            });
+            return { kind, name: data[0], fields };
+        }
         default:
             return invalidOutput();
     }
@@ -111,6 +124,8 @@ function formatValue(value) {
             return value.value;
         case "array":
             return `[${value.value.map(item => item.toString()).join(",")}]`;
+        case "struct":
+            return `${value.name} { ${value.fields.map(field => `${field.name}: ${formatValue(field.value)}`).join(", ")} }`;
         case "function":
             throw new MiniLangError("Runtime error: cannot print a function");
     }

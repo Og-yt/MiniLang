@@ -298,7 +298,7 @@ int parser_tokenize(Parser *parser, const char *source, size_t length)
         }
         else
         {
-            const char *symbols = "+-*/=!<>(){}[],;:";
+            const char *symbols = "+-*/=!<>(){}[],;:.";
             if (pos + 1 < length &&
                 ((c == '=' && source[pos + 1] == '=') || (c == '!' && source[pos + 1] == '=') ||
                  (c == '<' && source[pos + 1] == '=') || (c == '>' && source[pos + 1] == '=') ||
