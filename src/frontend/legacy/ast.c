@@ -62,9 +62,9 @@ static void print_json_string(FILE *output, const char *text, size_t length)
     fputc('"', output);
 }
 
-void print_ast(FILE *output, const Node *value)
+void print_ast(FILE *output, PCNode value)
 {
-    const Node *root = value;
+    PCNode root = value;
     for (;;)
     {
         fputs("{\"kind\":", output);

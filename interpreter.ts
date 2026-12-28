@@ -57,15 +57,12 @@ function parseValue(value: unknown): Value {
                 typeof data[0] !== "string" || !Array.isArray(data[1])) {
                 return invalidOutput();
             }
-
             const fields = data[1].map((field): { name: string; value: Value } => {
                 if (!Array.isArray(field) || field.length !== 2 || typeof field[0] !== "string") {
                     return invalidOutput();
                 }
-
                 return { name: field[0], value: parseValue(field[1]) };
             });
-            
             return { kind, name: data[0], fields };
         }
         default:

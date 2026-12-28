@@ -35,6 +35,9 @@ typedef struct Node
     struct Node *parent; // 56
 } Node;
 
+typedef const Node CNode;
+typedef CNode *PCNode;
+
 typedef struct Allocation
 {
     struct Allocation *next;
