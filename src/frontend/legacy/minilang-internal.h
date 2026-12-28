@@ -1,6 +1,8 @@
 #ifndef MINILANG_INTERNAL_H
 #define MINILANG_INTERNAL_H
 
+#include <windows.h>
+
 #include <stddef.h>
 #include <stdio.h>
 
@@ -68,28 +70,33 @@ typedef const Token CToken;
 typedef CToken *PCToken;
 typedef const Node CNode;
 typedef CNode *PCNode;
+typedef const Allocation CAllocation;
+typedef CAllocation *PCAllocation;
 typedef const Parser CParser;
 typedef CParser *PCParser;
 
-int parser_enter_nesting(Parser *parser);
-void *parser_allocate(Parser *parser, size_t size);
-void parser_destroy(Parser *parser);
-int parser_tokenize(Parser *parser, const char *source, size_t length);
-Token *peek(Parser *parser, size_t offset);
-int token_is(const Token *token, const char *text);
-int at(Parser *parser, const char *text);
-int consume(Parser *parser, const char *text);
-Token *identifier(Parser *parser);
-Node *node(Parser *parser, const char *kind, const char *value, size_t length);
-void add_child(Node *parent, Node *child);
-Node *expression(Parser *parser);
-Node *block(Parser *parser);
-Node *parser_program(Parser *parser);
-void print_ast(FILE *output, const Node *value);
+typedef FILE *PFILE;
+typedef PFILE F3IO;
 
-Node *function_expression(Parser *parser);
-Node *function_call(Parser *parser, const Token *name);
-Node *return_statement(Parser *parser);
-int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory_limit);
+int parser_enter_nesting(PParser parser);
+void *parser_allocate(PParser parser, size_t size);
+void parser_destroy(PParser parser);
+int parser_tokenize(PParser parser, PCSTR source, size_t length);
+PToken peek(PParser parser, size_t offset);
+int token_is(PCToken token, PCSTR text);
+int at(PParser parser, PCSTR text);
+int consume(PParser parser, PCSTR text);
+PToken identifier(PParser parser);
+PNode node(PParser parser, PCSTR kind, PCSTR value, size_t length);
+void add_child(PNode parent, PNode child);
+PNode expression(PParser parser);
+PNode block(PParser parser);
+PNode parser_program(PParser parser);
+void print_ast(F3IO output, PCNode value);
+
+PNode function_expression(PParser parser);
+PNode function_call(PParser parser, PCToken name);
+PNode return_statement(PParser parser);
+int execute_minilang(PCNode root, F3IO output, F3IO errors, size_t memory_limit);
 
 #endif
