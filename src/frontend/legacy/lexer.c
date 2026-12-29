@@ -163,6 +163,47 @@ int parser_tokenize(Parser *parser, const char *source, size_t length)
             continue;
         }
 
+        if (c == '/' && pos + 1 < length && source[pos + 1] == '/')
+        {
+            pos += 2;
+            while (pos < length && source[pos] != '\n' && source[pos] != '\r')
+            {
+                width = decode_utf8(source + pos, length - pos, &c);
+                if (!width)
+                {
+                    goto syntax;
+                }
+                pos += width;
+            }
+            continue;
+        }
+
+        if (c == '/' && pos + 1 < length && source[pos + 1] == '*')
+        {
+            pos += 2;
+            int closed = 0;
+            while (pos < length)
+            {
+                width = decode_utf8(source + pos, length - pos, &c);
+                if (!width)
+                {
+                    goto syntax;
+                }
+                if (c == '*' && pos + 1 < length && source[pos + 1] == '/')
+                {
+                    pos += 2;
+                    closed = 1;
+                    break;
+                }
+                pos += width;
+            }
+            if (!closed)
+            {
+                goto syntax;
+            }
+            continue;
+        }
+
         size_t start = pos;
         Token token = {0};
         if (c == '_' || is_letter(c))

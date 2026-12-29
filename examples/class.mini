@@ -1,0 +1,17 @@
+class MainClass {
+    initialize {
+        int a; // Instance fields start with their type's default value.
+        bool active;
+        double scale;
+        string name;
+    }
+}
+
+MainClass first = MainClass();
+MainClass second = first;
+second.a = 42;
+second.active = true;
+second.scale = 1.5;
+
+print(first.a);
+print(first);

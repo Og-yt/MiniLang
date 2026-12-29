@@ -1161,7 +1161,82 @@ static MlNodeId parse_typedef(PParser parser)
 
 static MlNodeId parse_class_declaration(PParser parser)
 {
-    const PToken start = peek(parser, 0);
+    const Token *start = peek(parser, 0);
+    MlNodeId result;
+    MlNodeId constructor;
+    const Token *name;
+
+    parser->position++;
+    if (!at(parser, TOKEN_IDENTIFIER))
+    {
+        fail(parser, ML_PARSE_SYNTAX_ERROR);
+        return 0;
+    }
+
+    name = peek(parser, 0);
+    parser->position++;
+    result = token_node(parser, ML_AST_CLASS_DECLARATION, name);
+    if (!take(parser, TOKEN_LBRACE) || !is_word(peek(parser, 0), "initialize"))
+    {
+        fail(parser, ML_PARSE_SYNTAX_ERROR);
+        return 0;
+    }
+
+    const Token *initialize = peek(parser, 0);
+    parser->position++;
+    constructor = token_node(parser, ML_AST_CONSTRUCTOR, initialize);
+    if (!take(parser, TOKEN_LBRACE))
+    {
+        return 0;
+    }
+    while (!at(parser, TOKEN_RBRACE) && !at(parser, TOKEN_EOF))
+    {
+        const Token *member_start = peek(parser, 0);
+        MlNodeId type = parse_type(parser);
+        if (!at(parser, TOKEN_IDENTIFIER))
+        {
+            fail(parser, ML_PARSE_SYNTAX_ERROR);
+            return 0;
+        }
+
+        const Token *member_name = peek(parser, 0);
+        parser->position++;
+        MlNodeId member = token_node(parser, ML_AST_CLASS_MEMBER, member_name);
+        append_child(parser, member, type);
+        if (!take(parser, TOKEN_SEMICOLON))
+        {
+            return 0;
+        }
+        MlAst *member_node = node_mut(parser, member);
+        if (member_node)
+        {
+            member_node->begin = member_start->begin;
+            member_node->end = parser->tokens[parser->position - 1].end;
+        }
+        append_child(parser, constructor, member);
+        if (parser->error != ML_PARSE_OK)
+        {
+            return 0;
+        }
+    }
+    if (!take(parser, TOKEN_RBRACE) || !take(parser, TOKEN_RBRACE))
+    {
+        return 0;
+    }
+
+    MlAst *constructor_node = node_mut(parser, constructor);
+    MlAst *class_node = node_mut(parser, result);
+    if (constructor_node)
+    {
+        constructor_node->end = parser->tokens[parser->position - 2].end;
+    }
+    if (class_node)
+    {
+        class_node->begin = start->begin;
+        class_node->end = parser->tokens[parser->position - 1].end;
+    }
+    append_child(parser, result, constructor);
+    return result;
 }
 
 static MlNodeId parse_statement(PParser parser)
@@ -1221,7 +1296,14 @@ static MlNodeId parse_statement(PParser parser)
         }
         break;
     default:
-        result = parse_assignment_or_expression(parser, 1);
+        if (is_word(token, "class"))
+        {
+            result = parse_class_declaration(parser);
+        }
+        else
+        {
+            result = parse_assignment_or_expression(parser, 1);
+        }
         break;
     }
     leave(parser);
@@ -1270,6 +1352,10 @@ MlNodeId ml_parser_parse(PParser parser)
         else if (at(parser, TOKEN_FN))
         {
             append_child(parser, program, parse_function(parser));
+        }
+        else if (is_word(peek(parser, 0), "class"))
+        {
+            append_child(parser, program, parse_class_declaration(parser));
         }
         else
         {

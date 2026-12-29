@@ -293,6 +293,41 @@ static void test_typedef_struct(void)
     ml_ast_arena_destroy(&arena);
 }
 
+static void test_class_declaration(void)
+{
+    const Token tokens[] = {
+        TOKEN(TOKEN_IDENTIFIER, "class"), TOKEN(TOKEN_IDENTIFIER, "MainClass"),
+        TOKEN(TOKEN_LBRACE, "{"), TOKEN(TOKEN_IDENTIFIER, "initialize"),
+        TOKEN(TOKEN_LBRACE, "{"), TOKEN(TOKEN_IDENTIFIER, "int"),
+        TOKEN(TOKEN_IDENTIFIER, "a"), TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_IDENTIFIER, "bool"), TOKEN(TOKEN_IDENTIFIER, "active"),
+        TOKEN(TOKEN_SEMICOLON, ";"), TOKEN(TOKEN_RBRACE, "}"),
+        TOKEN(TOKEN_RBRACE, "}"), END_TOKEN};
+    MlAstArena arena = {0};
+    Parser parser;
+    ml_parser_init(&parser, tokens, sizeof(tokens) / sizeof(tokens[0]), &arena);
+
+    MlNodeId root_id = ml_parser_parse(&parser);
+    const MlAst *root = ml_ast_get(&arena, root_id);
+    const MlAst *class_node = child(&arena, root, 0);
+    const MlAst *constructor = child(&arena, class_node, 0);
+    const MlAst *first_member = child(&arena, constructor, 0);
+    const MlAst *second_member = child(&arena, constructor, 1);
+
+    assert(parser.error == ML_PARSE_OK);
+    assert(root && child_count(&arena, root) == 1);
+    assert(class_node->kind == ML_AST_CLASS_DECLARATION);
+    assert(class_node->text_length == 9);
+    assert(constructor->kind == ML_AST_CONSTRUCTOR);
+    assert(child_count(&arena, constructor) == 2);
+    assert(first_member->kind == ML_AST_CLASS_MEMBER);
+    assert(first_member->text_length == 1 && first_member->text[0] == 'a');
+    assert(child(&arena, first_member, 0)->kind == ML_AST_TYPE);
+    assert(second_member->kind == ML_AST_CLASS_MEMBER);
+    assert(second_member->text_length == 6);
+    ml_ast_arena_destroy(&arena);
+}
+
 int main(void)
 {
     test_function_and_precedence();
@@ -302,6 +337,7 @@ int main(void)
     test_increment_decrement();
     test_nesting_limit();
     test_typedef_struct();
+    test_class_declaration();
     puts("Frontend parser tests passed.");
     return 0;
 }

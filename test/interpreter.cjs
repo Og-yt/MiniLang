@@ -243,6 +243,36 @@ expectOutput(
     'import "String"; typedef struct { string name; bool enabled; } Config; Config c = {"worker", true}; print(c); print(c.name);',
     "Config { name: worker, enabled: True }\nworker\n"
 );
+expectOutput(
+    `class MainClass {
+         initialize {
+             int a; // Line comments work in field declarations.
+             bool active;
+             double scale;
+             string name;
+             /* Block comments are also ignored. */
+         }
+     }
+     MainClass first = MainClass();
+     MainClass second = first;
+     second.a = 42;
+     second.active = true;
+     second.scale = 1.5;
+     print(first.a); print(first.active); print(first.scale); print(first.name); print(first);`,
+    "42\nTrue\n1.5\n\nMainClass { a: 42, active: True, scale: 1.5, name:  }\n"
+);
+expectOutput(
+    'class Empty { initialize {} } Empty item = Empty(); print(item);',
+    "Empty {  }\n"
+);
+expectError(
+    'class MainClass { initialize { int a; } } MainClass item = MainClass(1);',
+    "Runtime error: class 'MainClass' takes no constructor arguments"
+);
+expectError(
+    'class MainClass { int a; }',
+    "Syntax error: could not parse the program"
+);
 expectError(
     'typedef struct { int value; } Number; Number n = {true};',
     "Runtime error: field 'value' must be int"

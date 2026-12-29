@@ -301,7 +301,8 @@ static const Node *struct_definition(Runtime *rt, const Node *type)
 
     for (const Node *item = rt->program->first; item; item = item->next)
     {
-        if (is_kind(item, "typedef") && item->value_length == type->value_length &&
+        if ((is_kind(item, "typedef") || is_kind(item, "class")) &&
+            item->value_length == type->value_length &&
             memcmp(item->value, type->value, type->value_length) == 0)
         {
             return item;
@@ -338,6 +339,11 @@ static const Node *find_struct_field(const Node *definition, const Node *name, s
 
 static Value clone_structure(Runtime *rt, Value value)
 {
+    if (is_kind(value.as.structure->definition, "class"))
+    {
+        return retain(value);
+    }
+
     Structure *copy = memory(rt, sizeof(*copy));
     if (!copy)
     {
@@ -378,6 +384,34 @@ static int field_type_matches(const Node *field, Value value)
            (is_value(type, "double") && value.kind == V_DOUBLE) ||
            (is_value(type, "string") && value.kind == V_STRING) ||
            (is_value(type, "bool") && value.kind == V_BOOL);
+}
+
+static Value default_field_value(Runtime *rt, const Node *field)
+{
+    const Node *type = field ? field->first : NULL;
+    if (is_value(type, "int"))
+    {
+        return integer(0);
+    }
+    if (is_value(type, "double"))
+    {
+        return (Value){.kind = V_DOUBLE, .as.number = 0.0};
+    }
+    if (is_value(type, "bool"))
+    {
+        return boolean(0);
+    }
+    if (is_value(type, "string"))
+    {
+        return make_string(rt, "", 0);
+    }
+
+    fail(rt, "Compile error: unsupported type '%.*s' for class field '%.*s'",
+         type ? (int)type->value_length : 0,
+         type && type->value ? type->value : "",
+         field ? (int)field->value_length : 0,
+         field && field->value ? field->value : "");
+    return none();
 }
 
 static Variable *lookup(Environment *env, const Node *name)
@@ -1620,6 +1654,83 @@ static void struct_declare(Runtime *rt, Environment *env, const Node *node)
         return;
     }
 
+    if (is_kind(definition, "class"))
+    {
+        if (is_kind(initializer, "call") &&
+            initializer->value_length == type->value_length &&
+            memcmp(initializer->value, type->value, type->value_length) == 0)
+        {
+            if (initializer->first)
+            {
+                fail(rt, "Runtime error: class '%.*s' takes no constructor arguments",
+                     (int)type->value_length, type->value);
+                return;
+            }
+            if (lookup(env, node))
+            {
+                fail(rt, "Runtime error: variable '%.*s' is already declared",
+                     (int)node->value_length, node->value);
+                return;
+            }
+
+            size_t field_count = 0;
+            for (const Node *field = struct_fields(definition); field; field = field->next)
+            {
+                field_count++;
+            }
+            if (field_count > SIZE_MAX / sizeof(Value))
+            {
+                fail(rt, "Error: out of memory");
+                return;
+            }
+
+            Structure *instance = memory(rt, sizeof(*instance));
+            if (!instance)
+            {
+                return;
+            }
+            instance->refs = 1;
+            instance->definition = definition;
+            instance->field_count = 0;
+            instance->fields = memory(rt, field_count * sizeof(*instance->fields));
+            if (!instance->fields)
+            {
+                release_memory(rt, instance);
+                return;
+            }
+
+            for (const Node *field = struct_fields(definition); field && !rt->failed; field = field->next)
+            {
+                Value value = default_field_value(rt, field);
+                if (!rt->failed)
+                {
+                    instance->fields[instance->field_count++] = value;
+                }
+                else
+                {
+                    release(rt, value);
+                }
+            }
+            if (rt->failed)
+            {
+                release(rt, (Value){.kind = V_STRUCT, .as.structure = instance});
+                return;
+            }
+
+            bind(rt, env, node, (Value){.kind = V_STRUCT, .as.structure = instance});
+            release(rt, (Value){.kind = V_STRUCT, .as.structure = instance});
+            return;
+        }
+
+        if (is_kind(initializer, "structInitializer"))
+        {
+            fail(rt, "Runtime error: class '%.*s' must be initialized with %.*s()",
+                 (int)type->value_length, type->value,
+                 (int)type->value_length, type->value);
+            return;
+        }
+    }
+
     if (!is_kind(initializer, "structInitializer"))
     {
         if (lookup(env, node))
@@ -2014,7 +2125,8 @@ static int statements(Runtime *rt, Environment *env, const Node *first, Value *r
 {
     for (const Node *node = first; node && !rt->failed; node = node->next)
     {
-        if (!is_kind(node, "typedef") && execute_statement(rt, env, node, returned))
+        if (!is_kind(node, "typedef") && !is_kind(node, "class") &&
+            execute_statement(rt, env, node, returned))
         {
             return 1;
         }
@@ -2049,7 +2161,7 @@ static int valid_shape(const Node *node)
     }
     else if (is_kind(node, "declare") || is_kind(node, "assign") ||
              is_kind(node, "parameter") || is_kind(node, "unary") ||
-             is_kind(node, "member") || is_kind(node, "typedef") ||
+             is_kind(node, "member") || is_kind(node, "typedef") || is_kind(node, "class") ||
              is_kind(node, "field"))
     {
         arity = 1;
@@ -2223,24 +2335,24 @@ int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory
 
     for (const Node *definition = root->first; definition; definition = definition->next)
     {
-        if (!is_kind(definition, "typedef"))
+        if (!is_kind(definition, "typedef") && !is_kind(definition, "class"))
         {
             continue;
         }
 
         if (!is_kind(definition->first, "struct"))
         {
-            fail(&rt, "Compile error: typedef must declare a struct");
+            fail(&rt, "Compile error: type declaration must contain a struct");
             break;
         }
 
         for (const Node *previous = root->first; previous != definition; previous = previous->next)
         {
-            if (is_kind(previous, "typedef") &&
+            if ((is_kind(previous, "typedef") || is_kind(previous, "class")) &&
                 previous->value_length == definition->value_length &&
                 memcmp(previous->value, definition->value, definition->value_length) == 0)
             {
-                fail(&rt, "Compile error: struct type '%.*s' is already declared",
+                fail(&rt, "Compile error: type '%.*s' is already declared",
                      (int)definition->value_length, definition->value);
                 break;
             }
@@ -2263,7 +2375,7 @@ int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory
                 if (previous->value_length == field->value_length &&
                     memcmp(previous->value, field->value, field->value_length) == 0)
                 {
-                    fail(&rt, "Compile error: duplicate field '%.*s' in struct '%.*s'",
+                    fail(&rt, "Compile error: duplicate field '%.*s' in type '%.*s'",
                          (int)field->value_length, field->value,
                          (int)definition->value_length, definition->value);
                     break;

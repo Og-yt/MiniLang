@@ -3,6 +3,40 @@
 
 static Node *statement(Parser *parser);
 
+static Node *class_declaration(Parser *parser)
+{
+    parser->position++;
+    Token *name = identifier(parser);
+    if (!name || !consume(parser, "{") || !consume(parser, "initialize") ||
+        !consume(parser, "{"))
+    {
+        return NULL;
+    }
+
+    Node *fields = node(parser, "struct", NULL, 0);
+    while (parser->error == PARSE_OK && !at(parser, "}"))
+    {
+        Token *type = identifier(parser);
+        Token *field_name = type ? identifier(parser) : NULL;
+        if (!type || !field_name || !consume(parser, ";"))
+        {
+            return NULL;
+        }
+
+        Node *field = node(parser, "field", field_name->text, field_name->length);
+        add_child(field, node(parser, "type", type->text, type->length));
+        add_child(fields, field);
+    }
+    if (!consume(parser, "}") || !consume(parser, "}"))
+    {
+        return NULL;
+    }
+
+    Node *result = node(parser, "class", name->text, name->length);
+    add_child(result, fields);
+    return result;
+}
+
 static Node *typedef_declaration(Parser *parser)
 {
     parser->position++;
@@ -355,6 +389,11 @@ static Node *statement_inner(Parser *parser)
     if (at(parser, "typedef"))
     {
         return typedef_declaration(parser);
+    }
+
+    if (at(parser, "class"))
+    {
+        return class_declaration(parser);
     }
 
     if (at(parser, "++") || at(parser, "--"))

@@ -162,3 +162,25 @@ print(point);
 
 Save and run [`examples/struct.mini`](examples/struct.mini) in the editor, or
 pass it to `codegen.exe --run`.
+
+Classes use an `initialize` block to declare instance fields. Each field starts
+at its type's default value (`0`, `0.0`, `false`, or the empty string). Create
+an instance with `ClassName()` and read or update fields with `.`. Assigning a
+class instance to another variable shares the same instance.
+
+```cpp
+class MainClass {
+    initialize {
+        int a; // defaults to 0
+        bool active;
+    }
+}
+
+MainClass first = MainClass();
+MainClass second = first;
+second.a = 42;
+print(first.a); // prints 42
+print(first);
+```
+
+See [`examples/class.mini`](examples/class.mini) for a runnable example.
