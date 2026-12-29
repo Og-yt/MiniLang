@@ -12,7 +12,10 @@ Node *node(Parser *parser, const char *kind, const char *value, size_t length)
     Node *result = parser_allocate(parser, sizeof(*result));
     if (result)
     {
-        *result = (Node){.kind = kind, .value = value, .value_length = length};
+        *result = (Node){
+            .kind = kind,
+            .value = value,
+            .value_length = length};
     }
 
     return result;
@@ -99,4 +102,3 @@ void print_ast(FILE *output, PCNode value)
         value = value->next;
     }
 }
-

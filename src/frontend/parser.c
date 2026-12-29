@@ -6,7 +6,7 @@
 
 #define ML_MAX_PARSE_DEPTH 256u
 
-static const Token *peek(const Parser *parser, size_t offset)
+static const Token *peek(const PParser parser, size_t offset)
 {
     size_t index;
     if (!parser->token_count)
@@ -30,7 +30,7 @@ static const Token *peek(const Parser *parser, size_t offset)
     return &parser->tokens[index];
 }
 
-static void fail(Parser *parser, MlParseError error)
+static void fail(PParser parser, MlParseError error)
 {
     if (parser->error == ML_PARSE_OK)
     {
@@ -39,13 +39,13 @@ static void fail(Parser *parser, MlParseError error)
     }
 }
 
-static int at(const Parser *parser, TokenKind kind)
+static int at(const PParser parser, TokenKind kind)
 {
     const Token *token = peek(parser, 0);
     return token && token->kind == kind;
 }
 
-static int take(Parser *parser, TokenKind kind)
+static int take(PParser parser, TokenKind kind)
 {
     if (parser->error != ML_PARSE_OK)
     {
@@ -60,7 +60,7 @@ static int take(Parser *parser, TokenKind kind)
     return 1;
 }
 
-static int enter(Parser *parser)
+static int enter(PParser parser)
 {
     if (parser->error != ML_PARSE_OK)
     {
@@ -75,7 +75,7 @@ static int enter(Parser *parser)
     return 1;
 }
 
-static void leave(Parser *parser)
+static void leave(PParser parser)
 {
     if (parser->depth)
     {
@@ -83,7 +83,7 @@ static void leave(Parser *parser)
     }
 }
 
-static MlNodeId new_node(Parser *parser, MlAstKind kind, uint32_t begin, uint32_t end)
+static MlNodeId new_node(PParser parser, MlAstKind kind, uint32_t begin, uint32_t end)
 {
     MlAstArena *arena = parser->arena;
     MlAst *nodes;
@@ -125,7 +125,7 @@ static MlNodeId new_node(Parser *parser, MlAstKind kind, uint32_t begin, uint32_
     return id;
 }
 
-static MlAst *node_mut(Parser *parser, MlNodeId id)
+static MlAst *node_mut(PParser parser, MlNodeId id)
 {
     if (!id || !parser->arena || (size_t)id > parser->arena->count)
     {
@@ -134,7 +134,7 @@ static MlAst *node_mut(Parser *parser, MlNodeId id)
     return &parser->arena->nodes[id - 1];
 }
 
-static void append_child(Parser *parser, MlNodeId parent_id, MlNodeId child_id)
+static void append_child(PParser parser, MlNodeId parent_id, MlNodeId child_id)
 {
     MlAst *parent = node_mut(parser, parent_id);
     MlAst *child = node_mut(parser, child_id);
@@ -157,7 +157,7 @@ static void append_child(Parser *parser, MlNodeId parent_id, MlNodeId child_id)
     parent->last_child = child_id;
 }
 
-static MlNodeId token_node(Parser *parser, MlAstKind kind, const Token *token)
+static MlNodeId token_node(PParser parser, MlAstKind kind, const Token *token)
 {
     MlNodeId id = new_node(parser, kind, token->begin, token->end);
     MlAst *node = node_mut(parser, id);
@@ -176,13 +176,13 @@ static int is_word(const Token *token, const char *word)
            token->length == length && memcmp(token->text, word, length) == 0;
 }
 
-static MlNodeId parse_expression(Parser *parser, int minimum_precedence);
-static MlNodeId parse_postfix(Parser *parser);
+static MlNodeId parse_expression(PParser parser, int minimum_precedence);
+static MlNodeId parse_postfix(PParser parser);
 static int is_lvalue(const MlAst *node);
-static MlNodeId parse_statement(Parser *parser);
-static MlNodeId parse_block(Parser *parser);
+static MlNodeId parse_statement(PParser parser);
+static MlNodeId parse_block(PParser parser);
 
-static MlNodeId parse_type(Parser *parser)
+static MlNodeId parse_type(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result;
@@ -255,7 +255,7 @@ static MlNodeId parse_type(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_primary(Parser *parser)
+static MlNodeId parse_primary(PParser parser)
 {
     const Token *token = peek(parser, 0);
     MlNodeId result = 0;
@@ -368,7 +368,7 @@ static MlOp binary_op(TokenKind kind)
     }
 }
 
-static MlNodeId parse_prefix(Parser *parser)
+static MlNodeId parse_prefix(PParser parser)
 {
     const Token *token = peek(parser, 0);
     MlNodeId result;
@@ -416,7 +416,7 @@ static MlNodeId parse_prefix(Parser *parser)
     return parse_postfix(parser);
 }
 
-static MlNodeId parse_postfix(Parser *parser)
+static MlNodeId parse_postfix(PParser parser)
 {
     MlNodeId left = parse_primary(parser);
     MlAst *node;
@@ -545,7 +545,7 @@ static MlNodeId parse_postfix(Parser *parser)
     return left;
 }
 
-static MlNodeId parse_expression(Parser *parser, int minimum_precedence)
+static MlNodeId parse_expression(PParser parser, int minimum_precedence)
 {
     MlNodeId left;
     MlAst *node;
@@ -590,7 +590,7 @@ static MlNodeId parse_expression(Parser *parser, int minimum_precedence)
     return left;
 }
 
-static MlNodeId parse_binding(Parser *parser, int semicolon)
+static MlNodeId parse_binding(PParser parser, int semicolon)
 {
     const Token *keyword = peek(parser, 0);
     TokenKind binding_kind = keyword->kind;
@@ -655,7 +655,7 @@ static int is_lvalue(const MlAst *node)
                     node->kind == ML_AST_INDEX || node->kind == ML_AST_MEMBER);
 }
 
-static MlNodeId parse_assignment_or_expression(Parser *parser, int semicolon)
+static MlNodeId parse_assignment_or_expression(PParser parser, int semicolon)
 {
     MlNodeId left = parse_expression(parser, 1);
     MlAst *left_node = node_mut(parser, left);
@@ -708,7 +708,7 @@ static MlNodeId parse_assignment_or_expression(Parser *parser, int semicolon)
     return result;
 }
 
-static MlNodeId parse_array_declaration(Parser *parser)
+static MlNodeId parse_array_declaration(PParser parser)
 {
     const Token *start = peek(parser, 0);
     const Token *name;
@@ -760,7 +760,7 @@ static MlNodeId parse_array_declaration(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_parameter(Parser *parser)
+static MlNodeId parse_parameter(PParser parser)
 {
     const Token *name;
     MlNodeId result;
@@ -787,7 +787,7 @@ static MlNodeId parse_parameter(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_function(Parser *parser)
+static MlNodeId parse_function(PParser parser)
 {
     const Token *start = peek(parser, 0);
     const Token *name;
@@ -846,7 +846,7 @@ static MlNodeId parse_function(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_import(Parser *parser)
+static MlNodeId parse_import(PParser parser)
 {
     const Token *start = peek(parser, 0);
     const Token *path;
@@ -872,7 +872,7 @@ static MlNodeId parse_import(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_block(Parser *parser)
+static MlNodeId parse_block(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result;
@@ -909,7 +909,7 @@ static MlNodeId parse_block(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_if(Parser *parser)
+static MlNodeId parse_if(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result;
@@ -954,7 +954,7 @@ static MlNodeId parse_if(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_while(Parser *parser)
+static MlNodeId parse_while(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result;
@@ -978,7 +978,7 @@ static MlNodeId parse_while(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_for(Parser *parser)
+static MlNodeId parse_for(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result;
@@ -1019,7 +1019,7 @@ static MlNodeId parse_for(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_return(Parser *parser)
+static MlNodeId parse_return(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result;
@@ -1041,7 +1041,7 @@ static MlNodeId parse_return(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_struct_member(Parser *parser)
+static MlNodeId parse_struct_member(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result = new_node(parser, ML_AST_STRUCT_MEMBER, start->begin, start->end);
@@ -1074,7 +1074,7 @@ static MlNodeId parse_struct_member(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_struct_declaration(Parser *parser)
+static MlNodeId parse_struct_declaration(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result;
@@ -1115,7 +1115,7 @@ static MlNodeId parse_struct_declaration(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_typedef(Parser *parser)
+static MlNodeId parse_typedef(PParser parser)
 {
     const Token *start = peek(parser, 0);
     MlNodeId result;
@@ -1159,7 +1159,12 @@ static MlNodeId parse_typedef(Parser *parser)
     return result;
 }
 
-static MlNodeId parse_statement(Parser *parser)
+static MlNodeId parse_class_declaration(PParser parser)
+{
+    const PToken start = peek(parser, 0);
+}
+
+static MlNodeId parse_statement(PParser parser)
 {
     const Token *token = peek(parser, 0);
     MlNodeId result;
@@ -1223,7 +1228,7 @@ static MlNodeId parse_statement(Parser *parser)
     return result;
 }
 
-void ml_parser_init(Parser *parser, const Token *tokens, size_t token_count, MlAstArena *arena)
+void ml_parser_init(PParser parser, const Token *tokens, size_t token_count, MlAstArena *arena)
 {
     if (!parser)
     {
@@ -1240,7 +1245,7 @@ void ml_parser_init(Parser *parser, const Token *tokens, size_t token_count, MlA
     }
 }
 
-MlNodeId ml_parser_parse(Parser *parser)
+MlNodeId ml_parser_parse(PParser parser)
 {
     MlNodeId program;
     MlAst *node;

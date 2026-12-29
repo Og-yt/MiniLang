@@ -67,14 +67,14 @@ typedef enum
     TOKEN_ABS
 } TokenKind;
 
-typedef struct
+typedef struct _Token
 {
     TokenKind kind;
     const char *text;
     size_t length;
     uint32_t begin;
     uint32_t end;
-} Token;
+} Token, *PToken;
 
 typedef struct MlStructMember
 {
@@ -83,12 +83,12 @@ typedef struct MlStructMember
     uint32_t offset;
 } MlStructMember;
 
-typedef struct MlStructType
+typedef struct _MlStructType
 {
     const char *name;
     MlStructMember *members;
     size_t member_count;
     size_t size;
-} MlStructType;
+} MlStructType, *PMlStructType;
 
 #endif

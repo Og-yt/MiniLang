@@ -43,6 +43,12 @@ typedef enum
     ML_AST_STRUCT_MEMBER,
     ML_AST_ADDRESS,
     ML_AST_DEREFERENCE,
+
+    // class-related AST nodes
+    ML_AST_CLASS_DECLARATION,
+    ML_AST_METHOD,
+    ML_AST_CLASS_MEMBER,
+    ML_AST_CONSTRUCTOR,
 } MlAstKind;
 
 typedef enum

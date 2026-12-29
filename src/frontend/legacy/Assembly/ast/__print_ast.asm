@@ -1,4 +1,4 @@
-.macro FPUTS str, out
+.macro FPUTS str, out 
     mov  x1, \out
     adrp x0, \str
     add  x0, x0, :lo12:\str

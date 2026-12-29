@@ -2,6 +2,7 @@
 #define MINILANG_INTERNAL_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 
 typedef enum
@@ -77,6 +78,14 @@ typedef FILE *PFILE;
 typedef PFILE F3IO;
 
 typedef const char *PCSTR;
+
+typedef int MINIBOOL, *PMINIBOOL;
+typedef int64_t MINIINT, *PMINIINT;
+typedef double MININUM;
+typedef char MINISTR, *PMINISTR;
+
+typedef PMINIINT MINIARRDATA;
+typedef PMINISTR MINISTRDATA;
 
 int parser_enter_nesting(PParser parser);
 void *parser_allocate(PParser parser, size_t size);

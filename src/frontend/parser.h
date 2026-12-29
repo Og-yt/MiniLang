@@ -14,7 +14,7 @@ typedef enum
     ML_PARSE_MEMORY_ERROR
 } MlParseError;
 
-typedef struct
+typedef struct _Parser
 {
     const Token *tokens;
     size_t token_count;
@@ -23,7 +23,7 @@ typedef struct
     size_t error_position;
     MlParseError error;
     MlAstArena *arena;
-} Parser;
+} Parser, *PParser;
 
 void ml_parser_init(Parser *parser, const Token *tokens, size_t token_count, MlAstArena *arena);
 MlNodeId ml_parser_parse(Parser *parser);
