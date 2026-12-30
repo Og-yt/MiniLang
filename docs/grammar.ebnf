@@ -8,6 +8,7 @@ Statement   = Declaration
             | ReturnStatement
             | typedef_decl
             | class_decl
+            | method_call ";"
             | typed_variable_declaration ;
 
 Expression  = Term { ("+" | "-") Term } ;
@@ -23,7 +24,10 @@ Primary     = Number
             | "(" Expression ")" ;
 
 MemberExpression
-            = Identifier { "." Identifier } ;
+            = Identifier { "." Identifier [ "(" [ Expression { "," Expression } ] ")" ] } ;
+
+method_call = Identifier { "." Identifier } "." identifier
+              "(" [ Expression { "," Expression } ] ")" ;
 
 typedef_decl
     = "typedef" "struct" identifier? "{"
@@ -41,7 +45,23 @@ struct_member
 
 class_decl
     = "class" identifier "{"
-        "initialize" "{"
-            { struct_member }
-        "}"
+        { class_initializer | access_block }
       "}" ;
+
+access_block
+    = ("public" | "private") "{"
+        { class_initializer | class_method }
+      "}" ;
+
+class_initializer
+    = "initialize" "{" { struct_member } "}" ;
+
+class_method
+    = "let" identifier "=" "func" "(" [ class_parameter { "," class_parameter } ] ")"
+      "->" function_type Block ";" ;
+
+class_parameter
+    = function_type ":" identifier ;
+
+function_type
+    = "int" | "double" | "string" ;

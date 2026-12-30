@@ -51,6 +51,11 @@ typedef enum
     ML_AST_CONSTRUCTOR,
 } MlAstKind;
 
+enum
+{
+    ML_AST_CLASS_PRIVATE = 1u
+};
+
 typedef enum
 {
     ML_OP_NONE,
@@ -81,7 +86,7 @@ typedef enum
     ML_OP_ABS
 } MlOp;
 
-typedef struct
+typedef struct _MlAst
 {
     MlAstKind kind;
     MlTypeId type;
@@ -94,14 +99,14 @@ typedef struct
     size_t text_length;
     MlOp op;
     uint32_t flags;
-} MlAst;
+} MlAst, *PMlAst;
 
-typedef struct
+typedef struct _MlAstArena
 {
     MlAst *nodes;
     size_t count;
     size_t capacity;
-} MlAstArena;
+} MlAstArena, *PMlAstArena;
 
 void ml_ast_arena_destroy(MlAstArena *arena);
 const MlAst *ml_ast_get(const MlAstArena *arena, MlNodeId id);

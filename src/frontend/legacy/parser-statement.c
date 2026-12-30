@@ -3,37 +3,122 @@
 
 static Node *statement(Parser *parser);
 
-static Node *class_declaration(Parser *parser)
+static int class_fields(Parser *parser, Node *fields, int is_private)
 {
-    parser->position++;
-    Token *name = identifier(parser);
-    if (!name || !consume(parser, "{") || !consume(parser, "initialize") ||
-        !consume(parser, "{"))
+    if (!consume(parser, "initialize") || !consume(parser, "{"))
     {
-        return NULL;
+        return 0;
     }
 
-    Node *fields = node(parser, "struct", NULL, 0);
     while (parser->error == PARSE_OK && !at(parser, "}"))
     {
         Token *type = identifier(parser);
         Token *field_name = type ? identifier(parser) : NULL;
         if (!type || !field_name || !consume(parser, ";"))
         {
-            return NULL;
+            return 0;
         }
 
         Node *field = node(parser, "field", field_name->text, field_name->length);
         add_child(field, node(parser, "type", type->text, type->length));
+        if (is_private)
+        {
+            add_child(field, node(parser, "private", NULL, 0));
+        }
         add_child(fields, field);
     }
-    if (!consume(parser, "}") || !consume(parser, "}"))
+    return consume(parser, "}");
+}
+
+static Node *class_declaration(Parser *parser)
+{
+    parser->position++;
+    Token *name = identifier(parser);
+    if (!name || !consume(parser, "{"))
     {
         return NULL;
     }
 
     Node *result = node(parser, "class", name->text, name->length);
+    Node *fields = node(parser, "struct", NULL, 0);
     add_child(result, fields);
+
+    while (parser->error == PARSE_OK && !at(parser, "}"))
+    {
+        if (at(parser, "initialize"))
+        {
+            if (!class_fields(parser, fields, 0))
+            {
+                return NULL;
+            }
+
+            continue;
+        }
+
+        if (!at(parser, "private") && !at(parser, "public"))
+        {
+            parser->error = PARSE_SYNTAX;
+            return NULL;
+        }
+
+        int is_private = at(parser, "private");
+        parser->position++;
+        if (!consume(parser, "{"))
+        {
+            return NULL;
+        }
+
+        while (parser->error == PARSE_OK && !at(parser, "}"))
+        {
+            if (at(parser, "initialize"))
+            {
+                if (!class_fields(parser, fields, is_private))
+                {
+                    return NULL;
+                }
+            }
+            else if (at(parser, "let"))
+            {
+                parser->position++;
+                Token *method_name = identifier(parser);
+                if (!method_name || !consume(parser, "="))
+                {
+                    return NULL;
+                }
+
+                Node *method = node(parser, "method", method_name->text, method_name->length);
+                add_child(method, function_expression(parser));
+
+                if (is_private)
+                {
+                    add_child(method, node(parser, "private", NULL, 0));
+                }
+
+                if (!consume(parser, ";"))
+                {
+                    return NULL;
+                }
+
+                add_child(result, method);
+            }
+            else
+            {
+                parser->error = PARSE_SYNTAX;
+                return NULL;
+            }
+        }
+
+        if (!consume(parser, "}"))
+        {
+            return NULL;
+        }
+    }
+
+    if (!consume(parser, "}"))
+    {
+        return NULL;
+    }
+
     return result;
 }
 
@@ -52,6 +137,7 @@ static Node *typedef_declaration(Parser *parser)
     {
         tag = identifier(parser);
     }
+
     if (!consume(parser, "{"))
     {
         return NULL;
@@ -68,9 +154,11 @@ static Node *typedef_declaration(Parser *parser)
         }
 
         Node *field = node(parser, "field", name->text, name->length);
+
         add_child(field, node(parser, "type", type->text, type->length));
         add_child(structure, field);
     }
+
     if (!consume(parser, "}"))
     {
         return NULL;
@@ -81,8 +169,10 @@ static Node *typedef_declaration(Parser *parser)
     {
         return NULL;
     }
+
     Node *result = node(parser, "typedef", alias->text, alias->length);
     add_child(result, structure);
+
     return result;
 }
 
@@ -560,6 +650,27 @@ static Node *statement_inner(Parser *parser)
         add_child(result, block(parser));
 
         return result;
+    }
+
+    if (peek(parser, 0)->kind == TOKEN_IDENTIFIER)
+    {
+        size_t offset = 1;
+        while (token_is(peek(parser, offset), ".") &&
+               peek(parser, offset + 1)->kind == TOKEN_IDENTIFIER)
+        {
+            offset += 2;
+            if (token_is(peek(parser, offset), "("))
+            {
+                Node *result = node(parser, "expressionStatement", NULL, 0);
+                add_child(result, expression(parser));
+                if (!consume(parser, ";"))
+                {
+                    return NULL;
+                }
+                
+                return result;
+            }
+        }
     }
 
     return assignment(parser, 1);

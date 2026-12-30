@@ -328,6 +328,41 @@ static void test_class_declaration(void)
     ml_ast_arena_destroy(&arena);
 }
 
+static void test_class_access_blocks(void)
+{
+    const Token tokens[] = {
+        TOKEN(TOKEN_IDENTIFIER, "class"), TOKEN(TOKEN_IDENTIFIER, "C"),
+        TOKEN(TOKEN_LBRACE, "{"), TOKEN(TOKEN_PRIVATE, "private"),
+        TOKEN(TOKEN_LBRACE, "{"), TOKEN(TOKEN_IDENTIFIER, "initialize"),
+        TOKEN(TOKEN_LBRACE, "{"), TOKEN(TOKEN_IDENTIFIER, "int"),
+        TOKEN(TOKEN_IDENTIFIER, "x"), TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_RBRACE, "}"), TOKEN(TOKEN_RBRACE, "}"),
+        TOKEN(TOKEN_PUBLIC, "public"), TOKEN(TOKEN_LBRACE, "{"),
+        TOKEN(TOKEN_LET, "let"), TOKEN(TOKEN_IDENTIFIER, "get"),
+        TOKEN(TOKEN_ASSIGN, "="), TOKEN(TOKEN_IDENTIFIER, "func"),
+        TOKEN(TOKEN_LPAREN, "("), TOKEN(TOKEN_RPAREN, ")"),
+        TOKEN(TOKEN_ARROW, "->"), TOKEN(TOKEN_IDENTIFIER, "int"),
+        TOKEN(TOKEN_LBRACE, "{"), TOKEN(TOKEN_RETURN, "return"),
+        TOKEN(TOKEN_IDENTIFIER, "this"), TOKEN(TOKEN_DOT, "."),
+        TOKEN(TOKEN_IDENTIFIER, "x"), TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_RBRACE, "}"), TOKEN(TOKEN_SEMICOLON, ";"),
+        TOKEN(TOKEN_RBRACE, "}"), TOKEN(TOKEN_RBRACE, "}"), END_TOKEN};
+    MlAstArena arena = {0};
+    Parser parser;
+    ml_parser_init(&parser, tokens, sizeof(tokens) / sizeof(tokens[0]), &arena);
+
+    const MlAst *root = ml_ast_get(&arena, ml_parser_parse(&parser));
+    assert(root && parser.error == ML_PARSE_OK);
+    const MlAst *class_node = child(&arena, root, 0);
+    const MlAst *initializer = child(&arena, class_node, 0);
+    const MlAst *method = child(&arena, class_node, 1);
+    assert(initializer->kind == ML_AST_CONSTRUCTOR && initializer->flags == ML_AST_CLASS_PRIVATE);
+    assert(child(&arena, initializer, 0)->flags == ML_AST_CLASS_PRIVATE);
+    assert(method->kind == ML_AST_METHOD && method->flags == 0u);
+    assert(child_count(&arena, method) == 3);
+    ml_ast_arena_destroy(&arena);
+}
+
 int main(void)
 {
     test_function_and_precedence();
@@ -338,6 +373,7 @@ int main(void)
     test_nesting_limit();
     test_typedef_struct();
     test_class_declaration();
+    test_class_access_blocks();
     puts("Frontend parser tests passed.");
     return 0;
 }

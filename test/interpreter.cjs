@@ -265,6 +265,67 @@ expectOutput(
     'class Empty { initialize {} } Empty item = Empty(); print(item);',
     "Empty {  }\n"
 );
+expectOutput(
+    `class Counter {
+        private {
+            initialize { int value; }
+            let read = func () -> int { return this.value; };
+        }
+        public {
+            initialize { int other; }
+            let set = func (int: x) -> int { this.value = x; return this.read(); };
+            let get = func () -> int { return this.read(); };
+        }
+    }
+    Counter c = Counter(); c.set(7); c.other = 3;
+    print(c.get()); print(c.other); print(c);`,
+    "7\n3\nCounter { other: 3 }\n"
+);
+expectOutput(
+    "class Box { private { initialize { int hidden; } } } Box b = Box(); print(b);",
+    "Box {  }\n"
+);
+expectOutput(
+    `class Box {
+        private { initialize { int hidden; } }
+        public { let inspect = func () -> int {
+            Box other = Box(); other.hidden = 9; return other.hidden;
+        }; }
+    } Box b = Box(); print(b.inspect());`,
+    "9\n"
+);
+for (const [expression, error] of [
+    ["print(c.value);", "field 'value' is private"],
+    ["c.value = 1;", "field 'value' is private"],
+    ["c.read();", "method 'read' is private"]
+]) {
+    expectError(
+        `class Counter { private { initialize { int value; }
+            let read = func () -> int { return this.value; }; } }
+         Counter c = Counter(); ${expression}`,
+        `Runtime error: ${error}`
+    );
+}
+expectError(
+    `class Counter { private { initialize { int value; } } }
+     class Other { public { let read = func () -> int {
+         Counter c = Counter(); return c.value;
+     }; } }
+     Other other = Other(); print(other.read());`,
+    "Runtime error: field 'value' is private"
+);
+expectError(
+    "class C { public { let f = func (int: this) -> int { return this; }; } }",
+    "Compile error: method parameter cannot be named 'this'"
+);
+expectError(
+    "class C { private { initialize { int x; } } public { let x = func () -> int { return 0; }; } }",
+    "Compile error: duplicate member 'x' in type 'C'"
+);
+expectError(
+    "class C { public { let f = func (int: x) -> int { return x; }; } } C c = C(); print(c.f());",
+    "Runtime error: function 'f' expects 1 arguments"
+);
 expectError(
     'class MainClass { initialize { int a; } } MainClass item = MainClass(1);',
     "Runtime error: class 'MainClass' takes no constructor arguments"

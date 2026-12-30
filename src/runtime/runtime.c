@@ -77,6 +77,7 @@ typedef struct _Variable
 typedef struct _Environment
 {
     Variable *variables;
+    PCNode class_context;
 } Environment, *PEnvironment;
 
 typedef struct _Runtime
@@ -334,6 +335,26 @@ static const Node *find_struct_field(const Node *definition, const Node *name, s
         }
     }
 
+    return NULL;
+}
+
+static int member_accessible(const Environment *env, const Node *definition, const Node *member)
+{
+    const Node *marker = member && member->first ? member->first->next : NULL;
+    return !is_kind(marker, "private") || env->class_context == definition;
+}
+
+static const Node *find_class_method(const Node *definition, const Node *name)
+{
+    for (const Node *method = definition && definition->first ? definition->first->next : NULL;
+         method; method = method->next)
+    {
+        if (is_kind(method, "method") && method->value_length == name->value_length &&
+            memcmp(method->value, name->value, name->value_length) == 0)
+        {
+            return method;
+        }
+    }
     return NULL;
 }
 
@@ -737,22 +758,10 @@ static MINILANG_STRING string_view(const PString string)
     return (MINILANG_STRING){.data = string->data, .length = string->length};
 }
 
-static Value call_function(Runtime *rt, Environment *env, const Node *call)
+static Value invoke_function(Runtime *rt, Environment *env, const Node *call,
+                             const Node *function, const Node *arguments,
+                             Value receiver, const Node *class_context)
 {
-    Variable *variable = lookup(env, call);
-    if (!variable)
-    {
-        fail(rt, "Runtime error: undefined variable '%.*s'", (int)call->value_length, call->value);
-        return none();
-    }
-
-    if (variable->value.kind != V_FUNCTION)
-    {
-        fail(rt, "Runtime error: '%.*s' is not a function", (int)call->value_length, call->value);
-        return none();
-    }
-
-    const Node *function = variable->value.as.function->node;
     const Node *parameters = function->first;
     const Node *return_type = parameters->next;
     const Node *body = return_type->next;
@@ -763,7 +772,7 @@ static Value call_function(Runtime *rt, Environment *env, const Node *call)
         expected++;
     }
 
-    for (const Node *p = call->first; p; p = p->next)
+    for (const Node *p = arguments; p; p = p->next)
     {
         actual++;
     }
@@ -774,9 +783,9 @@ static Value call_function(Runtime *rt, Environment *env, const Node *call)
         return none();
     }
 
-    Environment local = {0};
+    Environment local = {.class_context = class_context};
     const Node *parameter = parameters->first;
-    const Node *argument = call->first;
+    const Node *argument = arguments;
     if (expected > SIZE_MAX / sizeof(Value))
     {
         fail(rt, "Error: out of memory");
@@ -826,6 +835,12 @@ static Value call_function(Runtime *rt, Environment *env, const Node *call)
 
     release_memory(rt, values);
 
+    if (!rt->failed && class_context)
+    {
+        const Node this_name = {.value = "this", .value_length = 4};
+        bind(rt, &local, &this_name, receiver);
+    }
+
     Value result = none();
     int returned = rt->failed ? 0 : statements(rt, &local, body->first, &result);
 
@@ -851,6 +866,23 @@ static Value call_function(Runtime *rt, Environment *env, const Node *call)
     }
 
     return result;
+}
+
+static Value call_function(Runtime *rt, Environment *env, const Node *call)
+{
+    Variable *variable = lookup(env, call);
+    if (!variable)
+    {
+        fail(rt, "Runtime error: undefined variable '%.*s'", (int)call->value_length, call->value);
+        return none();
+    }
+    if (variable->value.kind != V_FUNCTION)
+    {
+        fail(rt, "Runtime error: '%.*s' is not a function", (int)call->value_length, call->value);
+        return none();
+    }
+    return invoke_function(rt, env, call, variable->value.as.function->node,
+                           call->first, none(), NULL);
 }
 
 static size_t utf8_width(unsigned char c)
@@ -1081,6 +1113,39 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
         return call_function(rt, env, node);
     }
 
+    if (is_kind(node, "methodCall"))
+    {
+        Value receiver = evaluate(rt, env, node->first);
+        Value result = none();
+        if (!rt->failed && (receiver.kind != V_STRUCT ||
+                            !is_kind(receiver.as.structure->definition, "class")))
+        {
+            fail(rt, "Runtime error: method call requires a class instance");
+        }
+        else if (!rt->failed)
+        {
+            const Node *definition = receiver.as.structure->definition;
+            const Node *method = find_class_method(definition, node);
+            if (!method)
+            {
+                fail(rt, "Runtime error: class has no method '%.*s'",
+                     (int)node->value_length, node->value);
+            }
+            else if (!member_accessible(env, definition, method))
+            {
+                fail(rt, "Runtime error: method '%.*s' is private",
+                     (int)node->value_length, node->value);
+            }
+            else
+            {
+                result = invoke_function(rt, env, node, method->first, node->first->next,
+                                         receiver, definition);
+            }
+        }
+        release(rt, receiver);
+        return result;
+    }
+
     if (is_kind(node, "index"))
     {
         Value a = evaluate(rt, env, node->first);
@@ -1106,9 +1171,15 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
         else if (!rt->failed)
         {
             size_t index = 0;
-            if (!find_struct_field(base.as.structure->definition, node, &index))
+            const Node *field = find_struct_field(base.as.structure->definition, node, &index);
+            if (!field)
             {
                 fail(rt, "Runtime error: struct has no field '%.*s'",
+                     (int)node->value_length, node->value);
+            }
+            else if (!member_accessible(env, base.as.structure->definition, field))
+            {
+                fail(rt, "Runtime error: field '%.*s' is private",
                      (int)node->value_length, node->value);
             }
             else
@@ -1379,16 +1450,20 @@ static size_t formatted_value_size(Value value)
         size = definition->value_length + 5;
 
         const Node *field = struct_fields(definition);
+        size_t visible = 0;
         for (size_t i = 0; i < value.as.structure->field_count; i++, field = field->next)
         {
+            if (is_kind(field->first ? field->first->next : NULL, "private"))
+                continue;
             size_t item_size = formatted_value_size(value.as.structure->fields[i]);
-            size_t extra = field->value_length + item_size + (i ? 2u : 0u) + 2u;
+            size_t extra = field->value_length + item_size + (visible ? 2u : 0u) + 2u;
             if (item_size == SIZE_MAX || extra > SIZE_MAX - size)
             {
                 return SIZE_MAX;
             }
 
             size += extra;
+            visible++;
         }
 
         return size;
@@ -1452,9 +1527,12 @@ static void write_value_json(FILE *output, Value value)
         fputs("[\"struct\",[", output);
         json_string(output, definition->value, definition->value_length);
         fputs(",[", output);
+        size_t visible = 0;
         for (size_t i = 0; i < value.as.structure->field_count; i++, field = field->next)
         {
-            if (i)
+            if (is_kind(field->first ? field->first->next : NULL, "private"))
+                continue;
+            if (visible++)
             {
                 fputc(',', output);
             }
@@ -1880,6 +1958,12 @@ static void assign_member(Runtime *rt, Environment *env, const Node *node)
         fail(rt, "Runtime error: struct has no field '%.*s'",
              (int)field_name->value_length, field_name->value);
     }
+    else if (!rt->failed &&
+             !member_accessible(env, variable->value.as.structure->definition, field))
+    {
+        fail(rt, "Runtime error: field '%.*s' is private",
+             (int)field_name->value_length, field_name->value);
+    }
     else if (!rt->failed && !field_type_matches(field, value))
     {
         fail(rt, "Runtime error: field '%.*s' must be %.*s",
@@ -1915,7 +1999,12 @@ static int execute_statement(Runtime *rt, Environment *env, const Node *node, Va
     }
 
     int result = 0;
-    if (is_kind(node, "unary") &&
+    if (is_kind(node, "expressionStatement"))
+    {
+        Value value = evaluate(rt, env, node->first);
+        release(rt, value);
+    }
+    else if (is_kind(node, "unary") &&
         (is_value(node, "PreIncrement") || is_value(node, "PreDecrement") ||
          is_value(node, "PostIncrement") || is_value(node, "PostDecrement")))
     {
@@ -2148,7 +2237,8 @@ static int valid_shape(const Node *node)
     {
         arity = -1;
     }
-    else if (is_kind(node, "call") || is_kind(node, "arrayDeclare"))
+    else if (is_kind(node, "call") || is_kind(node, "methodCall") || is_kind(node, "arrayDeclare") ||
+             is_kind(node, "class") || is_kind(node, "field") || is_kind(node, "method"))
     {
         has_value = 1;
     }
@@ -2161,8 +2251,7 @@ static int valid_shape(const Node *node)
     }
     else if (is_kind(node, "declare") || is_kind(node, "assign") ||
              is_kind(node, "parameter") || is_kind(node, "unary") ||
-             is_kind(node, "member") || is_kind(node, "typedef") || is_kind(node, "class") ||
-             is_kind(node, "field"))
+             is_kind(node, "member") || is_kind(node, "typedef"))
     {
         arity = 1;
         has_value = 1;
@@ -2173,6 +2262,7 @@ static int valid_shape(const Node *node)
         has_value = 1;
     }
     else if (is_kind(node, "return") || is_kind(node, "print") || is_kind(node, "length") ||
+             is_kind(node, "expressionStatement") ||
              is_kind(node, "stringLength") || is_kind(node, "stringReverse"))
     {
         arity = 1;
@@ -2198,6 +2288,10 @@ static int valid_shape(const Node *node)
     else if (is_kind(node, "struct") || is_kind(node, "structInitializer"))
     {
         arity = -1;
+    }
+    else if (is_kind(node, "private"))
+    {
+        arity = 0;
     }
     else
     {
@@ -2235,6 +2329,19 @@ static int valid_shape(const Node *node)
     if (is_kind(node, "parameter") && !is_kind(node->first, "type"))
     {
         return 0;
+    }
+
+    if (is_kind(node, "methodCall") && !node->first)
+        return 0;
+    if (is_kind(node, "class") && !is_kind(node->first, "struct"))
+        return 0;
+    if (is_kind(node, "field") || is_kind(node, "method"))
+    {
+        if ((is_kind(node, "field") && !is_kind(node->first, "type")) ||
+            (is_kind(node, "method") && !is_kind(node->first, "function")) ||
+            (node->first->next &&
+             (!is_kind(node->first->next, "private") || node->first->next->next)))
+            return 0;
     }
 
     return 1;
@@ -2380,6 +2487,40 @@ int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory
                          (int)definition->value_length, definition->value);
                     break;
                 }
+            }
+        }
+
+        for (const Node *method = definition->first->next;
+             is_kind(definition, "class") && method && !rt.failed; method = method->next)
+        {
+            if (!is_kind(method, "method"))
+            {
+                fail(&rt, "Error: invalid runtime AST");
+                break;
+            }
+            if (find_struct_field(definition, method, NULL))
+            {
+                fail(&rt, "Compile error: duplicate member '%.*s' in type '%.*s'",
+                     (int)method->value_length, method->value,
+                     (int)definition->value_length, definition->value);
+                break;
+            }
+            for (const Node *previous = definition->first->next; previous != method; previous = previous->next)
+            {
+                if (previous->value_length == method->value_length &&
+                    memcmp(previous->value, method->value, method->value_length) == 0)
+                {
+                    fail(&rt, "Compile error: duplicate member '%.*s' in type '%.*s'",
+                         (int)method->value_length, method->value,
+                         (int)definition->value_length, definition->value);
+                    break;
+                }
+            }
+            for (const Node *parameter = method->first->first->first;
+                 parameter && !rt.failed; parameter = parameter->next)
+            {
+                if (is_value(parameter, "this"))
+                    fail(&rt, "Compile error: method parameter cannot be named 'this'");
             }
         }
 

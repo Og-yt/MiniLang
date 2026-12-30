@@ -56,6 +56,11 @@ their value and a `type` child. Calls have kind `call`, the callee name as
 their value, and argument children; `return` nodes contain the returned
 expression.
 
+Class nodes contain a `struct` node for fields followed by `method` nodes.
+Each field has a `type` child, and each method has a `function` child. A
+`private` child marks a private field or method; its absence means public.
+`methodCall` nodes contain the receiver followed by the arguments.
+
 Unicode identifier tables are generated using the Unicode version recorded in
 `src\frontend\legacy\unicode_categories.h`. Regenerate them with
 `node tools\generate-unicode.cjs` when changing the supported Unicode version.
@@ -167,20 +172,36 @@ Classes use an `initialize` block to declare instance fields. Each field starts
 at its type's default value (`0`, `0.0`, `false`, or the empty string). Create
 an instance with `ClassName()` and read or update fields with `.`. Assigning a
 class instance to another variable shares the same instance.
+Fields in an `initialize` block directly inside the class remain public for
+compatibility. Use `public { ... }` and `private { ... }` to group field
+initializers and methods. Private members are accessible only from methods of
+the same class; access is checked at runtime. Printing an instance displays
+only its public fields.
+Methods use the existing function syntax and access their instance via `this`.
+Method parameters and return values follow the same type rules as functions.
 
 ```cpp
 class MainClass {
-    initialize {
-        int a; // defaults to 0
-        bool active;
+    private {
+        initialize { int a; }
+    }
+    public {
+        initialize { bool active; }
+        let set = func (int: value) -> int {
+            this.a = value;
+            return this.a;
+        };
+        let get = func () -> int { return this.a; };
     }
 }
 
 MainClass first = MainClass();
 MainClass second = first;
-second.a = 42;
-print(first.a); // prints 42
-print(first);
+second.set(42);
+print(first.get()); // prints 42
+print(first);       // displays only active
 ```
+
+`protected` and inheritance are not supported.
 
 See [`examples/class.mini`](examples/class.mini) for a runnable example.

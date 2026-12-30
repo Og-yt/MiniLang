@@ -78,6 +78,22 @@ assert.equal(definition.children[2].children[1].children[0].kind, "double");
 assert.equal(fn.children[1].children[0].kind, "call");
 assert.equal(fn.children[1].children[0].value, "add");
 
+const access = parse(`class C {
+    private { initialize { int x; } let get = func () -> int { return this.x; }; }
+    public { initialize { int y; } }
+} C c = C(); print(c.get());`);
+const classNode = access.children[0];
+assert.deepEqual(classNode.children[0].children.map(field => field.children.map(child => child.kind)),
+    [["type", "private"], ["type"]]);
+assert.deepEqual(classNode.children[1].children.map(child => child.kind), ["function", "private"]);
+assert.equal(access.children[2].children[0].kind, "methodCall");
+for (const text of [
+    "class C { private initialize { int x; } }",
+    "class C { private { initialize { int x; }",
+    "class C { private { public { initialize { int x; } } } }",
+    "class C { protected { initialize { int x; } } }"
+]) invalid(text);
+
 const unicode = parse("\ufefflet 変数𞥑 = 7; print(変数𞥑);");
 assert.equal(unicode.children[0].value, "変数𞥑");
 assert.equal(unicode.children[1].children[0].value, "変数𞥑");

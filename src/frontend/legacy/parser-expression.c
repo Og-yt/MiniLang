@@ -142,8 +142,27 @@ static Node *atom(Parser *parser)
                 {
                     return NULL;
                 }
-                Node *member = node(parser, "member", field->text, field->length);
+                int is_call = at(parser, "(");
+                Node *member = node(parser, is_call ? "methodCall" : "member",
+                                    field->text, field->length);
                 add_child(member, result);
+                if (is_call)
+                {
+                    parser->position++;
+                    if (!at(parser, ")"))
+                    {
+                        add_child(member, expression(parser));
+                        while (parser->error == PARSE_OK && at(parser, ","))
+                        {
+                            parser->position++;
+                            add_child(member, expression(parser));
+                        }
+                    }
+                    if (!consume(parser, ")"))
+                    {
+                        return NULL;
+                    }
+                }
                 result = member;
             }
             else

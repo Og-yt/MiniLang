@@ -1,17 +1,28 @@
 class MainClass {
-    initialize {
-        int a; // Instance fields start with their type's default value.
-        bool active;
-        double scale;
-        string name;
+    private {
+        initialize {
+            int a;
+        }
+    }
+
+    public {
+        initialize { 
+            bool active;
+        }
+
+        let set = func (int: value) -> int {
+            this.a = value;
+            return this.a;
+        };
+
+        let get = func () -> int {
+            return this.a;
+        };
     }
 }
 
 MainClass first = MainClass();
 MainClass second = first;
-second.a = 42;
-second.active = true;
-second.scale = 1.5;
-
-print(first.a);
-print(first);
+second.set(42);
+print(first.get()); // prints 42
+print(first);       // displays only active
