@@ -183,14 +183,20 @@ Method parameters and return values follow the same type rules as functions.
 ```cpp
 class MainClass {
     private {
-        initialize { int a; }
+        initialize {
+            int a;
+        }
     }
     public {
-        initialize { bool active; }
+        initialize {
+            bool active;
+        }
+
         let set = func (int: value) -> int {
             this.a = value;
             return this.a;
         };
+
         let get = func () -> int { return this.a; };
     }
 }
