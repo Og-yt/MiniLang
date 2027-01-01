@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+typedef const char *PCSTR;
+
 /**
  * 
  * 
@@ -107,8 +109,6 @@ typedef CParser *PCParser;
 typedef FILE *PFILE;
 typedef PFILE F3IO;
 
-typedef const char *PCSTR;
-
 typedef int MINIBOOL, *PMINIBOOL;
 typedef int64_t MINIINT, *PMINIINT;
 typedef double MININUM;
@@ -121,6 +121,11 @@ int parser_enter_nesting(PParser parser);
 void *parser_allocate(PParser parser, size_t size);
 void parser_destroy(PParser parser);
 int parser_tokenize(PParser parser, PCSTR source, size_t length);
+size_t minilang_lexer_decode_utf8(PCSTR text, size_t length, uint32_t *codepoint);
+int minilang_lexer_is_letter(uint32_t codepoint);
+int minilang_lexer_is_number(uint32_t codepoint);
+int minilang_lexer_is_space(uint32_t codepoint);
+int minilang_lexer_push_token(PParser parser, PCToken token);
 PToken peek(PParser parser, size_t offset);
 int token_is(PCToken token, PCSTR text);
 int at(PParser parser, PCSTR text);

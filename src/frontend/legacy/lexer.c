@@ -150,6 +150,31 @@ static int push_token(Parser *parser, Token token)
     return 1;
 }
 
+size_t minilang_lexer_decode_utf8(const char *text, size_t length, uint32_t *codepoint)
+{
+    return decode_utf8(text, length, codepoint);
+}
+
+int minilang_lexer_is_letter(uint32_t codepoint)
+{
+    return is_letter(codepoint);
+}
+
+int minilang_lexer_is_number(uint32_t codepoint)
+{
+    return is_number(codepoint);
+}
+
+int minilang_lexer_is_space(uint32_t codepoint)
+{
+    return is_space(codepoint);
+}
+
+int minilang_lexer_push_token(Parser *parser, const Token *token)
+{
+    return push_token(parser, *token);
+}
+
 int parser_tokenize(Parser *parser, const char *source, size_t length)
 {
     size_t pos = 0;

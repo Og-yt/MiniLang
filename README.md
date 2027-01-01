@@ -73,7 +73,8 @@ directly does not apply the editor's 30-second timeout.
 The proposal-grammar parser is implemented separately in `src/frontend`.
 `ml_parser_parse` consumes a token array terminated by `TOKEN_EOF` and builds
 an arena-backed AST; it is not yet connected to the CLI lexer or runtime.
-`npm test` also compiles and runs its focused C tests.
+`npm test` also compiles and runs focused C parser tests and compares the
+assembly tokenizer against the C lexer.
 
 Open or edit a MiniLang program and use **実行** or F5 to run the current text.
 Use **保存** or Ctrl+S to save. The output panel displays program output and errors.
