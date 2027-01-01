@@ -15,38 +15,38 @@ typedef enum
 {
     /* Node kinds for the AST */
     // Basic arithmetic operators
-    NODE_NUM,
-    NODE_ADD,
-    NODE_SUB,
-    NODE_MUL,
-    NODE_DIV,
-    NODE_MOD,
+    NODE_NUM,                                      // 0
+    NODE_ADD,                                      // 1
+    NODE_SUB,                                      // 2
+    NODE_MUL,                                      // 3
+    NODE_DIV,                                      // 4
+    NODE_MOD,                                      // 5
 
     /* Bitwise operators */
-    NODE_OR,          // Bitwise OR
-    NODE_AND,         // Bitwise AND
-    NODE_NOT,         // Bitwise NOT
-    NODE_XOR,         // Bitwise XOR
-    NODE_LEFT_SHIFT,  // Bitwise left shift
-    NODE_RIGHT_SHIFT, // Bitwise right shift
+    NODE_OR,          // Bitwise OR                // 6
+    NODE_AND,         // Bitwise AND               // 7
+    NODE_NOT,         // Bitwise NOT               // 8
+    NODE_XOR,         // Bitwise XOR               // 9
+    NODE_LEFT_SHIFT,  // Bitwise left shift        // 10
+    NODE_RIGHT_SHIFT, // Bitwise right shift       // 11
 
     /* Self-made operators */
-    NODE_SQRT,  // Square root --    |/2|
-    NODE_CBRT,  // Cube root --      |/3|
-    NODE_ABS,   // Absolute value -- |!|
-    NODE_LOG,   // Logarithm --      |l|
-    NODE_LOG2,  // Logarithm 2 --    |l2|
-    NODE_LOG10, // Logarithm 10 --   |l10|
-    NODE_EXP,   // Exponential --    |e|
+    NODE_SQRT,  // Square root --    |/2|          // 12
+    NODE_CBRT,  // Cube root --      |/3|          // 13
+    NODE_ABS,   // Absolute value -- |!|           // 14
+    NODE_LOG,   // Logarithm --      |l|           // 15
+    NODE_LOG2,  // Logarithm 2 --    |l2|          // 16
+    NODE_LOG10, // Logarithm 10 --   |l10|         // 17
+    NODE_EXP,   // Exponential --    |e|           // 18
 } NODEKIND;
 
-typedef struct NODE
+typedef struct _NODE
 {
-    NODEKIND kind;
-    int val;
-    struct NODE *left;
-    struct NODE *right;
-} NODE;
+    NODEKIND kind;           // 0
+    int val;                 // 4
+    struct _NODE *left;      // 8
+    struct _NODE *right;     // 16
+} NODE, *PNODE;              // 24
 
 // json parser for the AST nodes
 const char *p;

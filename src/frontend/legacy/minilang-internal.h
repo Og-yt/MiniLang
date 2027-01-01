@@ -5,65 +5,95 @@
 #include <stdint.h>
 #include <stdio.h>
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef enum
 {
-    TOKEN_IDENTIFIER,
-    TOKEN_INTEGER,
-    TOKEN_DOUBLE,
-    TOKEN_STRING,
-    TOKEN_BOOL,
-    TOKEN_SYMBOL,
-    TOKEN_EOF
+    TOKEN_IDENTIFIER,                 // 0
+    TOKEN_INTEGER,                    // 1
+    TOKEN_DOUBLE,                     // 2
+    TOKEN_STRING,                     // 3
+    TOKEN_BOOL,                       // 4
+    TOKEN_SYMBOL,                     // 5
+    TOKEN_EOF                         // 6
 } TokenKind;
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef struct
 {
-    TokenKind kind;
-    const char *text;
-    size_t length;
-    const char *value;
-    size_t value_length;
-} Token, *PToken;
+    TokenKind kind;                   // 0
+    PCSTR text;                       // 8
+    size_t length;                    // 16
+    PCSTR value;                      // 24
+    size_t value_length;              // 32
+} Token, *PToken;                     // 40
 
-typedef struct Node
+/**
+ * 
+ * 
+ * 
+ */
+typedef struct _Node
 {
-    const char *kind;    // 8 
-    const char *value;   // 16
-    size_t value_length; // 24
-    struct Node *first;  // 32
-    struct Node *last;   // 40
-    struct Node *next;   // 48
-    struct Node *parent; // 56
-} Node, *PNode;
+    PCSTR kind;                       // 0
+    PCSTR value;                      // 8
+    size_t value_length;              // 16
+    struct _Node *first;              // 24
+    struct _Node *last;               // 32
+    struct _Node *next;               // 40
+    struct _Node *parent;             // 48
+} Node, *PNode;                       // 56
 
-typedef struct Allocation
+/**
+ * 
+ * 
+ * 
+ */
+typedef struct _Allocation
 {
-    struct Allocation *next;
-} Allocation, *PAllocation;
+    struct _Allocation *next;         // 0
+} Allocation, *PAllocation;           // 8
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef enum
 {
-    PARSE_OK,          // 0
-    PARSE_SYNTAX,      // 1
-    PARSE_WHILE,       // 2
-    PARSE_MEMORY,      // 3
-    PARSE_DEPTH,       // 4
-    PARSE_MEMORY_LIMIT // 5
+    PARSE_OK,                         // 0
+    PARSE_SYNTAX,                     // 1
+    PARSE_WHILE,                      // 2
+    PARSE_MEMORY,                     // 3
+    PARSE_DEPTH,                      // 4
+    PARSE_MEMORY_LIMIT                // 5
 } ParseError;
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef struct
 {
-    Token *tokens;           // 8 
-    size_t count;            // 16
-    size_t capacity;         // 24
-    size_t position;         // 32
-    size_t depth;            // 40
-    size_t function_depth;   // 48
-    size_t memory_used;      // 56
-    size_t memory_limit;     // 64
-    Allocation *allocations; // 72
-    ParseError error;        // 80
-} Parser, *PParser;
+    Token *tokens;                    // 0 
+    size_t count;                     // 8
+    size_t capacity;                  // 16
+    size_t position;                  // 24
+    size_t depth;                     // 32
+    size_t function_depth;            // 40
+    size_t memory_used;               // 48
+    size_t memory_limit;              // 56
+    PAllocation allocations;          // 64
+    ParseError error;                 // 72
+} Parser, *PParser;                   // 80
 
 typedef const Token CToken;
 typedef CToken *PCToken;

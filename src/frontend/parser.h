@@ -8,10 +8,10 @@
 
 typedef enum
 {
-    ML_PARSE_OK,
-    ML_PARSE_SYNTAX_ERROR,
-    ML_PARSE_DEPTH_ERROR,
-    ML_PARSE_MEMORY_ERROR
+    ML_PARSE_OK,           // 0
+    ML_PARSE_SYNTAX_ERROR, // 1
+    ML_PARSE_DEPTH_ERROR,  // 2
+    ML_PARSE_MEMORY_ERROR  // 3
 } MlParseError;
 
 typedef struct _Parser

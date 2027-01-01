@@ -1,103 +1,14 @@
 #include "minilang-internal.h"
 #include "string/minilang-string.h"
 
+#include "runtime.h"
+
 #include <inttypes.h>
 #include <math.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-
-typedef enum
-{
-    V_NONE,
-    V_INT,
-    V_DOUBLE,
-    V_BOOL,
-    V_STRING,
-    V_ARRAY,
-    V_FUNCTION,
-    V_STRUCT
-} Kind;
-
-typedef struct _String
-{
-    size_t refs;
-    size_t length;
-    MINISTRDATA data;
-} String, *PString;
-
-typedef struct _Array
-{
-    size_t refs;
-    size_t length;
-    MINIARRDATA data;
-} Array, *PArray;
-
-typedef struct _Function
-{
-    size_t refs;
-    PCNode node;
-} Function, *PFunction;
-
-typedef struct Structure Structure, *PStructure;
-
-typedef struct _Value
-{
-    Kind kind;
-    union
-    {
-        MINIINT integer;
-        MININUM number;
-        MINIBOOL boolean;
-        PString string;
-        PArray array;
-        PFunction function;
-        PStructure structure;
-    } as;
-} Value, *PValue;
-
-struct Structure
-{
-    size_t refs;
-    PCNode definition;
-    PValue fields;
-    size_t field_count;
-};
-
-typedef struct _Variable
-{
-    PCSTR name;
-    size_t length;
-    Value value;
-
-    struct _Variable *next;
-} Variable, *PVariable;
-
-typedef struct _Environment
-{
-    Variable *variables;
-    PCNode class_context;
-} Environment, *PEnvironment;
-
-typedef struct _Runtime
-{
-    FILE *output;
-    FILE *errors;
-    int failed;
-    int first_output;
-    size_t depth;
-    size_t output_bytes;
-    size_t memory_used;
-    size_t memory_limit;
-    const Node *program;
-} Runtime, *PRuntime;
-
-typedef union
-{
-    max_align_t alignment;
-    size_t size;
-} MemoryHeader;
 
 static void fail(Runtime *rt, const char *format, ...)
 {
@@ -355,6 +266,7 @@ static const Node *find_class_method(const Node *definition, const Node *name)
             return method;
         }
     }
+
     return NULL;
 }
 
