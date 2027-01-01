@@ -7,6 +7,11 @@
 typedef uint32_t MlTypeId;
 typedef uint32_t MlNodeId;
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef enum
 {
     ML_AST_PROGRAM,               // 0
@@ -51,11 +56,20 @@ typedef enum
     ML_AST_CONSTRUCTOR,           // 35
 } MlAstKind;
 
+/**
+ * 
+ * 
+ * 
+ */
 enum
 {
     ML_AST_CLASS_PRIVATE = 1u // 1
 };
 
+/**
+ * 
+ * 
+ */
 typedef enum
 {
     ML_OP_NONE,                   // 0
@@ -86,6 +100,11 @@ typedef enum
     ML_OP_ABS                     // 25
 } MlOp;
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef struct _MlAst
 {
     MlAstKind kind;        // 0
@@ -101,6 +120,11 @@ typedef struct _MlAst
     uint32_t flags;        // 52
 } MlAst, *PMlAst;          // 56
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef struct _MlAstArena
 {
     MlAst *nodes;           // 0

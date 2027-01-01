@@ -4,6 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef enum
 {
     TOKEN_EOF,                           // 0
@@ -70,6 +75,11 @@ typedef enum
     TOKEN_ABS                            // 58
 } TokenKind;
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef struct _Token
 {
     TokenKind kind;                      // 0
@@ -79,6 +89,11 @@ typedef struct _Token
     uint32_t end;                        // 28
 } Token, *PToken;                        // 32
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef struct _MlStructMember
 {
     const char *name;                    // 0
@@ -86,6 +101,11 @@ typedef struct _MlStructMember
     uint32_t offset;                     // 12
 } MlStructMember, *PMlStructMember;      // 16
 
+/**
+ * 
+ * 
+ * 
+ */
 typedef struct _MlStructType
 {
     const char *name;                    // 0
