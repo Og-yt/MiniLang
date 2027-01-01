@@ -876,11 +876,13 @@ static Value call_function(Runtime *rt, Environment *env, const Node *call)
         fail(rt, "Runtime error: undefined variable '%.*s'", (int)call->value_length, call->value);
         return none();
     }
+
     if (variable->value.kind != V_FUNCTION)
     {
         fail(rt, "Runtime error: '%.*s' is not a function", (int)call->value_length, call->value);
         return none();
     }
+
     return invoke_function(rt, env, call, variable->value.as.function->node,
                            call->first, none(), NULL);
 }
@@ -1126,6 +1128,7 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
         {
             const Node *definition = receiver.as.structure->definition;
             const Node *method = find_class_method(definition, node);
+
             if (!method)
             {
                 fail(rt, "Runtime error: class has no method '%.*s'",
@@ -1142,6 +1145,7 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
                                          receiver, definition);
             }
         }
+
         release(rt, receiver);
         return result;
     }
@@ -1451,10 +1455,14 @@ static size_t formatted_value_size(Value value)
 
         const Node *field = struct_fields(definition);
         size_t visible = 0;
+
         for (size_t i = 0; i < value.as.structure->field_count; i++, field = field->next)
         {
             if (is_kind(field->first ? field->first->next : NULL, "private"))
+            {
                 continue;
+            }
+
             size_t item_size = formatted_value_size(value.as.structure->fields[i]);
             size_t extra = field->value_length + item_size + (visible ? 2u : 0u) + 2u;
             if (item_size == SIZE_MAX || extra > SIZE_MAX - size)
@@ -1527,11 +1535,15 @@ static void write_value_json(FILE *output, Value value)
         fputs("[\"struct\",[", output);
         json_string(output, definition->value, definition->value_length);
         fputs(",[", output);
+
         size_t visible = 0;
         for (size_t i = 0; i < value.as.structure->field_count; i++, field = field->next)
         {
             if (is_kind(field->first ? field->first->next : NULL, "private"))
+            {
                 continue;
+            }
+
             if (visible++)
             {
                 fputc(',', output);
@@ -2498,13 +2510,16 @@ int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory
                 fail(&rt, "Error: invalid runtime AST");
                 break;
             }
+
             if (find_struct_field(definition, method, NULL))
             {
                 fail(&rt, "Compile error: duplicate member '%.*s' in type '%.*s'",
                      (int)method->value_length, method->value,
                      (int)definition->value_length, definition->value);
+
                 break;
             }
+
             for (const Node *previous = definition->first->next; previous != method; previous = previous->next)
             {
                 if (previous->value_length == method->value_length &&
@@ -2513,14 +2528,18 @@ int execute_minilang(const Node *root, FILE *output, FILE *errors, size_t memory
                     fail(&rt, "Compile error: duplicate member '%.*s' in type '%.*s'",
                          (int)method->value_length, method->value,
                          (int)definition->value_length, definition->value);
+
                     break;
                 }
             }
+
             for (const Node *parameter = method->first->first->first;
                  parameter && !rt.failed; parameter = parameter->next)
             {
                 if (is_value(parameter, "this"))
+                {
                     fail(&rt, "Compile error: method parameter cannot be named 'this'");
+                }
             }
         }
 

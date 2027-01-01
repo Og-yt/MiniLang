@@ -149,32 +149,39 @@ static Node *atom(Parser *parser)
                 if (is_call)
                 {
                     parser->position++;
+
                     if (!at(parser, ")"))
                     {
                         add_child(member, expression(parser));
+
                         while (parser->error == PARSE_OK && at(parser, ","))
                         {
                             parser->position++;
                             add_child(member, expression(parser));
                         }
                     }
+
                     if (!consume(parser, ")"))
                     {
                         return NULL;
                     }
                 }
+
                 result = member;
             }
             else
             {
                 parser->position++;
+
                 Node *index = node(parser, "index", NULL, 0);
                 add_child(index, result);
                 add_child(index, expression(parser));
+
                 if (!consume(parser, "]"))
                 {
                     return NULL;
                 }
+
                 result = index;
             }
         }
@@ -183,8 +190,10 @@ static Node *atom(Parser *parser)
         {
             const char *op = at(parser, "++") ? "PostIncrement" : "PostDecrement";
             parser->position++;
+
             Node *postfix = node(parser, "unary", op, strlen(op));
             add_child(postfix, result);
+            
             return postfix;
         }
 

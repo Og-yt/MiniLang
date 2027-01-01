@@ -1218,13 +1218,16 @@ static MlNodeId parse_class_method(PParser parser, int is_private)
 {
     const Token *start = peek(parser, 0);
     parser->position++;
+
     if (!at(parser, TOKEN_IDENTIFIER))
     {
         fail(parser, ML_PARSE_SYNTAX_ERROR);
         return 0;
     }
+
     const Token *name = peek(parser, 0);
     parser->position++;
+
     MlNodeId method = token_node(parser, ML_AST_METHOD, name);
     MlAst *method_node = node_mut(parser, method);
     if (method_node)
@@ -1232,14 +1235,19 @@ static MlNodeId parse_class_method(PParser parser, int is_private)
         method_node->begin = start->begin;
         method_node->flags = is_private ? ML_AST_CLASS_PRIVATE : 0u;
     }
+
     if (!take(parser, TOKEN_ASSIGN) || !is_word(peek(parser, 0), "func"))
     {
         fail(parser, ML_PARSE_SYNTAX_ERROR);
         return 0;
     }
+
     parser->position++;
     if (!take(parser, TOKEN_LPAREN))
+    {
         return 0;
+    }
+
     MlNodeId parameters = new_node(parser, ML_AST_PARAMETERS, start->begin, start->end);
     while (!at(parser, TOKEN_RPAREN) && parser->error == ML_PARSE_OK)
     {
@@ -1249,12 +1257,18 @@ static MlNodeId parse_class_method(PParser parser, int is_private)
             fail(parser, ML_PARSE_SYNTAX_ERROR);
             return 0;
         }
+
         MlNodeId parameter = token_node(parser, ML_AST_PARAMETER, peek(parser, 0));
         parser->position++;
+
         append_child(parser, parameter, type);
         append_child(parser, parameters, parameter);
+
         if (!at(parser, TOKEN_COMMA))
+        {
             break;
+        }
+
         parser->position++;
         if (at(parser, TOKEN_RPAREN))
         {
@@ -1262,16 +1276,27 @@ static MlNodeId parse_class_method(PParser parser, int is_private)
             return 0;
         }
     }
+
     if (!take(parser, TOKEN_RPAREN) || !take(parser, TOKEN_ARROW))
+    {
         return 0;
+    }
+
     append_child(parser, method, parameters);
     append_child(parser, method, parse_type(parser));
     append_child(parser, method, parse_block(parser));
+
     if (!take(parser, TOKEN_SEMICOLON))
+    {
         return 0;
+    }
+
     method_node = node_mut(parser, method);
     if (method_node)
+    {
         method_node->end = parser->tokens[parser->position - 1].end;
+    }
+
     return method;
 }
 
@@ -1279,15 +1304,21 @@ static MlNodeId parse_class_declaration(PParser parser)
 {
     const Token *start = peek(parser, 0);
     parser->position++;
+
     if (!at(parser, TOKEN_IDENTIFIER))
     {
         fail(parser, ML_PARSE_SYNTAX_ERROR);
         return 0;
     }
+
     MlNodeId result = token_node(parser, ML_AST_CLASS_DECLARATION, peek(parser, 0));
     parser->position++;
+
     if (!take(parser, TOKEN_LBRACE))
+    {
         return 0;
+    }
+
     while (parser->error == ML_PARSE_OK && !at(parser, TOKEN_RBRACE) && !at(parser, TOKEN_EOF))
     {
         if (is_word(peek(parser, 0), "initialize"))
@@ -1295,35 +1326,54 @@ static MlNodeId parse_class_declaration(PParser parser)
             append_child(parser, result, parse_class_initializer(parser, 0));
             continue;
         }
+
         int is_private = at(parser, TOKEN_PRIVATE) || is_word(peek(parser, 0), "private");
         if (!is_private && !at(parser, TOKEN_PUBLIC) && !is_word(peek(parser, 0), "public"))
         {
             fail(parser, ML_PARSE_SYNTAX_ERROR);
             return 0;
         }
+
         parser->position++;
         if (!take(parser, TOKEN_LBRACE))
+        {
             return 0;
+        }
+
         while (parser->error == ML_PARSE_OK && !at(parser, TOKEN_RBRACE) && !at(parser, TOKEN_EOF))
         {
             if (is_word(peek(parser, 0), "initialize"))
+            {
                 append_child(parser, result, parse_class_initializer(parser, is_private));
+            }
             else if (at(parser, TOKEN_LET))
+            {
                 append_child(parser, result, parse_class_method(parser, is_private));
+            }
             else
+            {
                 fail(parser, ML_PARSE_SYNTAX_ERROR);
+            }
         }
+
         if (!take(parser, TOKEN_RBRACE))
+        {
             return 0;
+        }
     }
+
     if (!take(parser, TOKEN_RBRACE))
+    {
         return 0;
+    }
+
     MlAst *class_node = node_mut(parser, result);
     if (class_node)
     {
         class_node->begin = start->begin;
         class_node->end = parser->tokens[parser->position - 1].end;
     }
+    
     return result;
 }
 
