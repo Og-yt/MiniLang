@@ -187,6 +187,7 @@ class MainClass {
             int a;
         }
     }
+    
     public {
         initialize {
             bool active;
@@ -194,10 +195,13 @@ class MainClass {
 
         let set = func (int: value) -> int {
             this.a = value;
+
             return this.a;
         };
 
-        let get = func () -> int { return this.a; };
+        let get = func () -> int {
+            return this.a;
+        };
     }
 }
 
