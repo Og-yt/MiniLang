@@ -1,4 +1,4 @@
-#include "../../src/frontend/parser.h"
+#include "../../src/frontend/prototype/parser.h"
 
 #include <assert.h>
 #include <stdio.h>

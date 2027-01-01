@@ -1,4 +1,4 @@
-#include "../../src/frontend/legacy/minilang-internal.h"
+#include "../../src/frontend/c/minilang-internal.h"
 
 #include <assert.h>
 #include <stdio.h>

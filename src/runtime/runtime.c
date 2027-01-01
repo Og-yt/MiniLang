@@ -1,7 +1,9 @@
 #include "minilang-internal.h"
-#include "string/minilang-string.h"
+#include "minilang-array.h"
+#include "minilang-string.h"
 
 #include "runtime.h"
+#include "runtime-internal.h"
 
 #include <inttypes.h>
 #include <math.h>
@@ -10,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void fail(Runtime *rt, const char *format, ...)
+static void fail_v(Runtime *rt, const char *format, va_list arguments)
 {
     if (rt->failed)
     {
@@ -18,13 +20,24 @@ static void fail(Runtime *rt, const char *format, ...)
     }
 
     rt->failed = 1;
+    vfprintf(rt->errors, format, arguments);
+    fputc('\n', rt->errors);
+}
 
+static void fail(Runtime *rt, const char *format, ...)
+{
     va_list arguments;
     va_start(arguments, format);
-    vfprintf(rt->errors, format, arguments);
+    fail_v(rt, format, arguments);
     va_end(arguments);
+}
 
-    fputc('\n', rt->errors);
+void runtime_fail(Runtime *rt, const char *format, ...)
+{
+    va_list arguments;
+    va_start(arguments, format);
+    fail_v(rt, format, arguments);
+    va_end(arguments);
 }
 
 static void *memory(Runtime *rt, size_t size)
@@ -66,6 +79,16 @@ static void release_memory(Runtime *rt, void *pointer)
     rt->memory_used -= header->size;
 
     free(header);
+}
+
+void *runtime_allocate(Runtime *rt, size_t size)
+{
+    return memory(rt, size);
+}
+
+void runtime_deallocate(Runtime *rt, void *pointer)
+{
+    release_memory(rt, pointer);
 }
 
 static int is_kind(const Node *node, const char *kind)
@@ -175,33 +198,6 @@ static Value make_string(Runtime *rt, const char *data, size_t length)
     }
 
     return result;
-}
-
-static Value make_array(Runtime *rt, size_t length)
-{
-    if (length > SIZE_MAX / sizeof(int64_t))
-    {
-        fail(rt, "Error: out of memory");
-        return none();
-    }
-
-    Array *array = memory(rt, sizeof(*array));
-    if (!array)
-    {
-        return none();
-    }
-
-    array->data = memory(rt, length * sizeof(*array->data));
-    if (!array->data)
-    {
-        release_memory(rt, array);
-        return none();
-    }
-
-    array->length = length;
-    array->refs = 1;
-
-    return (Value){.kind = V_ARRAY, .as.array = array};
 }
 
 static const Node *struct_definition(Runtime *rt, const Node *type)
@@ -463,30 +459,6 @@ static Value read_double(Runtime *rt, const Node *node)
     }
 
     return (Value){.kind = V_DOUBLE, .as.number = value};
-}
-
-static int index_value(Runtime *rt, Value array, Value position, size_t *index)
-{
-    if (array.kind != V_ARRAY)
-    {
-        fail(rt, "Runtime error: only arrays can be indexed");
-    }
-    else if (position.kind != V_INT)
-    {
-        fail(rt, "Runtime error: array index must be an integer");
-    }
-    else if (position.as.integer < 0 || (uint64_t)position.as.integer >= array.as.array->length)
-    {
-        fail(rt, "Runtime error: array index %" PRId64 " is out of range (length %zu)",
-             position.as.integer, array.as.array->length);
-    }
-    else
-    {
-        *index = (size_t)position.as.integer;
-        return 1;
-    }
-
-    return 0;
 }
 
 static int same_value(Value a, Value b)
@@ -799,37 +771,6 @@ static Value call_function(Runtime *rt, Environment *env, const Node *call)
                            call->first, none(), NULL);
 }
 
-static size_t utf8_width(unsigned char c)
-{
-    if (c < 0x80)
-    {
-        return 1;
-    }
-
-    if (c < 0xe0)
-    {
-        return 2;
-    }
-
-    if (c < 0xf0)
-    {
-        return 3;
-    }
-
-    return 4;
-}
-
-static uint32_t utf8_codepoint(const unsigned char *text, size_t width)
-{
-    uint32_t value = width == 1 ? text[0] : text[0] & (0x7fu >> width);
-    for (size_t i = 1; i < width; i++)
-    {
-        value = (value << 6) | (text[i] & 0x3f);
-    }
-
-    return value;
-}
-
 static Value builtin(Runtime *rt, Environment *env, const Node *node)
 {
     if (!node->first)
@@ -853,13 +794,14 @@ static Value builtin(Runtime *rt, Environment *env, const Node *node)
 
     if (is_kind(node, "length"))
     {
-        if (a.kind != V_ARRAY)
+        int64_t length = 0;
+        if (!minilang_array_get_length(a, &length))
         {
             fail(rt, "Runtime error: len expects an array");
         }
         else
         {
-            result = integer((int64_t)a.as.array->length);
+            result = integer(length);
         }
     }
     else if (is_kind(node, "stringLength"))
@@ -904,8 +846,9 @@ static Value builtin(Runtime *rt, Environment *env, const Node *node)
             result = allocate_string(rt, length);
             if (result.kind == V_STRING)
             {
-                memcpy(result.as.string->data, a.as.string->data, a.as.string->length);
-                memcpy(result.as.string->data + a.as.string->length, b.as.string->data, b.as.string->length);
+                MINILANG_STRING left = string_view(a.as.string);
+                MINILANG_STRING right = string_view(b.as.string);
+                minilang_string_concat(&left, &right, result.as.string->data);
             }
         }
     }
@@ -917,23 +860,11 @@ static Value builtin(Runtime *rt, Environment *env, const Node *node)
         }
         else
         {
-            size_t length = a.as.string->length, end = length, target = 0;
-            result = allocate_string(rt, length);
+            result = allocate_string(rt, a.as.string->length);
             if (result.kind == V_STRING)
             {
-                while (end)
-                {
-                    size_t start = end - 1;
-                    while (start && ((unsigned char)a.as.string->data[start] & 0xc0) == 0x80)
-                    {
-                        start--;
-                    }
-
-                    memcpy(result.as.string->data + target, a.as.string->data + start, end - start);
-
-                    target += end - start;
-                    end = start;
-                }
+                MINILANG_STRING view = string_view(a.as.string);
+                minilang_string_reverse(&view, result.as.string->data);
             }
         }
     }
@@ -951,21 +882,7 @@ static Value builtin(Runtime *rt, Environment *env, const Node *node)
         else
         {
             MINILANG_STRING view = string_view(a.as.string);
-
-            size_t length = minilang_string_length(&view);
-            int64_t last = b.as.integer == 0 ? (int64_t)length : -1;
-            for (size_t i = 0; i < length;)
-            {
-                size_t width = utf8_width((unsigned char)a.as.string->data[i]);
-                if (utf8_codepoint((const unsigned char *)a.as.string->data + i, width) == (uint32_t)b.as.integer)
-                {
-                    last = (int64_t)i;
-                }
-
-                i += width;
-            }
-
-            result = integer(last);
+            result = integer(minilang_string_find_last(&view, (uint32_t)b.as.integer));
         }
     }
 
@@ -1068,7 +985,8 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
         Value b = rt->failed ? none() : evaluate(rt, env, node->first->next);
 
         size_t index = 0;
-        Value result = !rt->failed && index_value(rt, a, b, &index) ? integer(a.as.array->data[index]) : none();
+        Value result = !rt->failed && minilang_array_resolve_index(rt, a, b, &index) ?
+                       integer(a.as.array->data[index]) : none();
 
         release(rt, a);
         release(rt, b);
@@ -1174,7 +1092,8 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
 
                 size_t index = 0;
                 if (!rt->failed && array_value.kind == V_ARRAY &&
-                    position.kind == V_INT && index_value(rt, array_value, position, &index))
+                    position.kind == V_INT &&
+                    minilang_array_resolve_index(rt, array_value, position, &index))
                 {
                     int64_t old = array_value.as.array->data[index];
                     int64_t updated;
@@ -1193,7 +1112,7 @@ static Value evaluate_inner(Runtime *rt, Environment *env, const Node *node)
                         }
                         else
                         {
-                            Value array = make_array(rt, array_value.as.array->length);
+                            Value array = minilang_array_create(rt, array_value.as.array->length);
                             if (!rt->failed)
                             {
                                 memcpy(array.as.array->data, array_value.as.array->data,
@@ -1622,7 +1541,7 @@ static void array_declare(Runtime *rt, Environment *env, const Node *node)
 
     if (!rt->failed)
     {
-        array = make_array(rt, count);
+        array = minilang_array_create(rt, count);
         if (!rt->failed)
         {
             for (size_t i = 0; i < count; i++)
@@ -2027,9 +1946,10 @@ static int execute_statement(Runtime *rt, Environment *env, const Node *node, Va
         {
             fail(rt, "Runtime error: Array<int> elements must be integers");
         }
-        else if (!rt->failed && index_value(rt, variable->value, position, &index))
+        else if (!rt->failed &&
+                 minilang_array_resolve_index(rt, variable->value, position, &index))
         {
-            Value array = make_array(rt, variable->value.as.array->length);
+            Value array = minilang_array_create(rt, variable->value.as.array->length);
             if (!rt->failed)
             {
                 memcpy(array.as.array->data, variable->value.as.array->data,

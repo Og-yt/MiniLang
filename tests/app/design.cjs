@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const { DesignError, generateDesignDocument } = require("../design.js");
+const { DesignError, generateDesignDocument } = require("../../dist/app/design.js");
 
 const example = fs.readFileSync("examples/architecture.mini", "utf8");
 const exampleDocument = generateDesignDocument(example);

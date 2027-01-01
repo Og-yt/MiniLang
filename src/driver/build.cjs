@@ -3,8 +3,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.join(__dirname, "..", "..");
-const legacyFrontend = path.join(root, "src", "frontend", "legacy");
+const cFrontend = path.join(root, "src", "frontend", "c");
 const runtime = path.join(root, "src", "runtime");
+const stdArray = path.join(root, "std", "array");
+const stdString = path.join(root, "std", "string");
 const outputDirectory = path.join(root, "node_modules", ".cache", "minilang");
 fs.mkdirSync(outputDirectory, { recursive: true });
 
@@ -12,19 +14,22 @@ const executable = path.join(outputDirectory, process.platform === "win32" ? "co
 const compiler = process.env.CC || "clang";
 const result = spawnSync(compiler, [
     "-std=c11", "-Wall", "-Wextra", "-g",
-    `-I${legacyFrontend}`,
+    `-I${cFrontend}`,
     `-I${runtime}`,
+    `-I${stdArray}`,
+    `-I${stdString}`,
     path.join(__dirname, "codegen.c"),
-    path.join(legacyFrontend, "minilang.c"),
-    path.join(legacyFrontend, "parser-core.c"),
-    path.join(legacyFrontend, "lexer.c"),
-    path.join(legacyFrontend, "ast.c"),
-    path.join(legacyFrontend, "parser-expression.c"),
-    path.join(legacyFrontend, "parser-statement.c"),
-    path.join(legacyFrontend, "string-stream.c"),
-    path.join(legacyFrontend, "mini-function.c"),
+    path.join(cFrontend, "minilang.c"),
+    path.join(cFrontend, "parser-core.c"),
+    path.join(cFrontend, "lexer.c"),
+    path.join(cFrontend, "ast.c"),
+    path.join(cFrontend, "parser-expression.c"),
+    path.join(cFrontend, "parser-statement.c"),
+    path.join(cFrontend, "string-stream.c"),
+    path.join(cFrontend, "mini-function.c"),
     path.join(runtime, "runtime.c"),
-    path.join(runtime, "string", "minilang-string.c"),
+    path.join(stdArray, "minilang-array.c"),
+    path.join(stdString, "minilang-string.c"),
     "-o", executable
 ], { cwd: root, stdio: "inherit" });
 

@@ -71,4 +71,4 @@ app.on("browser-window-created", (_event, win) => {
     });
 });
 
-require("..\\main.js");
+require("..\\..\\dist\\app\\main.js");

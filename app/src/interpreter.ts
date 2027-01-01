@@ -1,35 +1,39 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.MiniLangError = void 0;
-exports.runSource = runSource;
-exports.formatValue = formatValue;
-exports.formatOutput = formatOutput;
-const node_child_process_1 = require("node:child_process");
-const node_path_1 = require("node:path");
-class MiniLangError extends Error {
-    constructor(message) {
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+
+export class MiniLangError extends Error {
+    constructor(message: string) {
         super(message);
         this.name = "MiniLangError";
     }
 }
-exports.MiniLangError = MiniLangError;
+
+export type Value =
+    | { kind: "int"; value: bigint }
+    | { kind: "double"; value: number }
+    | { kind: "bool"; value: boolean }
+    | { kind: "string"; value: string }
+    | { kind: "array"; value: bigint[] }
+    | { kind: "struct"; name: string; fields: { name: string; value: Value }[] }
+    | { kind: "function"; parameters: unknown[]; returnType: "int" | "double" | "string"; body: unknown[] };
+
 const sourceLimit = 16 * 1024 * 1024;
 const outputLimit = 1024 * 1024;
-function invalidOutput() {
+
+function invalidOutput(): never {
     throw new MiniLangError("Error: invalid native runtime output");
 }
-function parseInteger(value) {
-    if (typeof value !== "string" || !/^-?(0|[1-9][0-9]{0,18})$/.test(value))
-        return invalidOutput();
+
+function parseInteger(value: unknown): bigint {
+    if (typeof value !== "string" || !/^-?(0|[1-9][0-9]{0,18})$/.test(value)) return invalidOutput();
     const result = BigInt(value);
-    if (result < -(1n << 63n) || result > (1n << 63n) - 1n)
-        return invalidOutput();
+    if (result < -(1n << 63n) || result > (1n << 63n) - 1n) return invalidOutput();
     return result;
 }
-function parseValue(value) {
-    if (!Array.isArray(value) || value.length !== 2)
-        return invalidOutput();
-    const [kind, data] = value;
+
+function parseValue(value: unknown): Value {
+    if (!Array.isArray(value) || value.length !== 2) return invalidOutput();
+    const [kind, data] = value as unknown[];
     switch (kind) {
         case "int":
             return { kind, value: parseInteger(data) };
@@ -40,23 +44,20 @@ function parseValue(value) {
             }
             return { kind, value: Number(data) };
         case "bool":
-            if (typeof data !== "boolean")
-                return invalidOutput();
+            if (typeof data !== "boolean") return invalidOutput();
             return { kind, value: data };
         case "string":
-            if (typeof data !== "string")
-                return invalidOutput();
+            if (typeof data !== "string") return invalidOutput();
             return { kind, value: data };
         case "array":
-            if (!Array.isArray(data))
-                return invalidOutput();
+            if (!Array.isArray(data)) return invalidOutput();
             return { kind, value: data.map(parseInteger) };
         case "struct": {
             if (!Array.isArray(data) || data.length !== 2 ||
                 typeof data[0] !== "string" || !Array.isArray(data[1])) {
                 return invalidOutput();
             }
-            const fields = data[1].map((field) => {
+            const fields = data[1].map((field): { name: string; value: Value } => {
                 if (!Array.isArray(field) || field.length !== 2 || typeof field[0] !== "string") {
                     return invalidOutput();
                 }
@@ -68,15 +69,17 @@ function parseValue(value) {
             return invalidOutput();
     }
 }
-function runSource(source) {
+
+export function runSource(source: string): Value[] {
     if (typeof source !== "string") {
         throw new MiniLangError("Error: source must be a string");
     }
     if (Buffer.byteLength(source, "utf8") > sourceLimit) {
         throw new MiniLangError("Error: source exceeds 16 MiB limit");
     }
-    const executable = (0, node_path_1.join)(__dirname, "node_modules", ".cache", "minilang", process.platform === "win32" ? "codegen.exe" : "codegen");
-    const result = (0, node_child_process_1.spawnSync)(executable, ["--run"], {
+    const executable = join(__dirname, "..", "..", "node_modules", ".cache", "minilang",
+        process.platform === "win32" ? "codegen.exe" : "codegen");
+    const result = spawnSync(executable, ["--run"], {
         input: Buffer.from(source, "utf8"),
         encoding: "utf8",
         timeout: 30_000,
@@ -96,24 +99,22 @@ function runSource(source) {
         const detail = result.stderr.trim() || (result.signal ? `signal ${result.signal}` : `exit code ${result.status}`);
         throw new MiniLangError(detail);
     }
-    let output;
+    let output: unknown;
     try {
-        output = JSON.parse(result.stdout);
-    }
-    catch (error) {
-        if (error instanceof SyntaxError)
-            return invalidOutput();
+        output = JSON.parse(result.stdout) as unknown;
+    } catch (error) {
+        if (error instanceof SyntaxError) return invalidOutput();
         throw error;
     }
-    if (!Array.isArray(output))
-        return invalidOutput();
+    if (!Array.isArray(output)) return invalidOutput();
     const values = output.map(parseValue);
     if (Buffer.byteLength(formatOutput(values), "utf8") > outputLimit) {
         throw new MiniLangError("Runtime error: output exceeds 1 MiB limit");
     }
     return values;
 }
-function formatValue(value) {
+
+export function formatValue(value: Value): string {
     switch (value.kind) {
         case "int":
         case "double":
@@ -125,11 +126,13 @@ function formatValue(value) {
         case "array":
             return `[${value.value.map(item => item.toString()).join(",")}]`;
         case "struct":
-            return `${value.name} { ${value.fields.map(field => `${field.name}: ${formatValue(field.value)}`).join(", ")} }`;
+            return `${value.name} { ${value.fields.map(field =>
+                `${field.name}: ${formatValue(field.value)}`).join(", ")} }`;
         case "function":
             throw new MiniLangError("Runtime error: cannot print a function");
     }
 }
-function formatOutput(values) {
+
+export function formatOutput(values: Value[]): string {
     return values.map(formatValue).join("\n") + (values.length === 0 ? "" : "\n");
 }

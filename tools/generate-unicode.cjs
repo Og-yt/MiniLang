@@ -25,4 +25,4 @@ function table(name, pattern) {
 const output = `/* Generated with Unicode ${process.versions.unicode}; run node tools\\generate-unicode.cjs. */\n` +
     table("unicode_letters", /^\p{L}$/u) +
     table("unicode_numbers", /^\p{N}$/u);
-fs.writeFileSync(path.join(__dirname, "..", "src", "frontend", "legacy", "unicode_categories.h"), output);
+fs.writeFileSync(path.join(__dirname, "..", "src", "frontend", "c", "unicode_categories.h"), output);

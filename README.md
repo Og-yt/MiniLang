@@ -16,6 +16,23 @@ starts the C executable once per program. The executable must remain available
 when running the editor or interpreter. `strlen` counts UTF-8 bytes up to the
 first zero byte.
 
+## Project layout
+
+| Path | Responsibility |
+| --- | --- |
+| `app/src` | Electron main/preload, renderer, interpreter bridge, and design generator (TypeScript) |
+| `app/assets` | Editor HTML/CSS and syntax-highlighting grammar |
+| `dist/app` | Generated JavaScript and copied app assets; ignored by Git |
+| `src/frontend/c` | C frontend used by the CLI and runtime |
+| `src/frontend/prototype` | Separate arena-backed parser prototype |
+| `src/frontend/asm/aarch64` | AArch64 assembly experiments and implementations |
+| `src/driver` | Native build and app-asset copy scripts |
+| `src/runtime` | C interpreter runtime |
+| `std/array` | Array allocation, index validation, and length operations |
+| `std/string` | String primitives and UTF-8 string operations |
+| `tests` | App, CLI, lexer, and parser tests |
+| `examples`, `docs`, `tools` | Sample programs, grammar, and source-generation utilities |
+
 Editor execution limits each program to 30 seconds, 16 MiB of UTF-8 source,
 1 MiB of formatted output, and 128 MiB of managed C memory (source buffer,
 parser allocations and runtime values). Runtime integers are signed 64-bit;
@@ -32,12 +49,12 @@ AST. Build and run it on Windows with Clang:
 ```ps1
 npm run build
 cmd /c "node_modules\.cache\minilang\codegen.exe --parse < examples\factorial.mini"
-node test\parser.cjs node_modules\.cache\minilang\codegen.exe
+node tests\cli\parser.cjs node_modules\.cache\minilang\codegen.exe
 ```
 
-The existing CLI parser is maintained in `src\frontend\legacy`; `src\driver`
-contains the CLI and build script, and `src\runtime` contains the interpreter
-runtime. The native build includes debug symbols.
+The CLI frontend is in `src\frontend\c`; `src\driver` contains the CLI build
+and asset-copy scripts, and `src\runtime` contains the interpreter runtime.
+The native build includes debug symbols.
 
 Each AST node has a `kind`, a `children` array and, when applicable, a string
 `value`. Integer values are decimal source text, so they are not restricted to
@@ -62,7 +79,7 @@ Each field has a `type` child, and each method has a `function` child. A
 `methodCall` nodes contain the receiver followed by the arguments.
 
 Unicode identifier tables are generated using the Unicode version recorded in
-`src\frontend\legacy\unicode_categories.h`. Regenerate them with
+`src\frontend\c\unicode_categories.h`. Regenerate them with
 `node tools\generate-unicode.cjs` when changing the supported Unicode version.
 
 Without `--parse`, the existing JSON-expression-to-assembly mode is unchanged.
@@ -70,11 +87,11 @@ The AST format is not connected to that generator. The separate `--run` mode
 interprets MiniLang and emits a JSON value stream for the editor; invoking it
 directly does not apply the editor's 30-second timeout.
 
-The proposal-grammar parser is implemented separately in `src/frontend`.
+The proposal-grammar parser is implemented separately in `src/frontend/prototype`.
 `ml_parser_parse` consumes a token array terminated by `TOKEN_EOF` and builds
 an arena-backed AST; it is not yet connected to the CLI lexer or runtime.
-`npm test` also compiles and runs focused C parser tests and compares the
-assembly tokenizer against the C lexer.
+`npm run test:lexer` compares the AArch64 assembly tokenizer against the C
+lexer; `npm run test:parser` runs focused C parser tests.
 
 Open or edit a MiniLang program and use **実行** or F5 to run the current text.
 Use **保存** or Ctrl+S to save. The output panel displays program output and errors.
@@ -110,7 +127,7 @@ Run `npm test` to check the interpreter, design-document generation, syntax
 highlighting, scrolling and editor integration.
 
 Syntax highlighting rules are stored by category in
-`highlight/syntaxes/minilang/*.json`. `mini.tmLanguage.json` provides the
+`app/assets/highlight/syntaxes/minilang/*.json`. `mini.tmLanguage.json` provides the
 grammar metadata and the Electron application merges the fragment files at
 startup.
 
@@ -145,6 +162,8 @@ must reach a `return` of the declared type. Function calls have isolated
 variable environments: parameters and local variables are available, but
 variables and functions outside the call are not. String literals and string
 operations still require `import "String";`.
+The C implementations for Array and String runtime operations are in
+`std/array` and `std/string`, respectively.
 
 Struct types can be declared with `typedef struct`. Fields support `int`,
 `double`, `bool`, and `string`; initialize fields in declaration order, then

@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const childProcess = require("node:child_process");
-const { formatOutput, runSource } = require("../interpreter.js");
+const { formatOutput, runSource } = require("../../dist/app/interpreter.js");
 
 function expectOutput(source, expected) {
     assert.equal(formatOutput(runSource(source)), expected);

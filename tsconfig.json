@@ -4,10 +4,12 @@
     "module": "Node16",
     "moduleResolution": "Node16",
     "moduleDetection": "legacy",
+    "rootDir": "app/src",
+    "outDir": "dist/app",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["design.ts", "interpreter.ts", "main.ts", "preload.ts", "renderer.ts"]
+  "include": ["app/src/**/*.ts"]
 }

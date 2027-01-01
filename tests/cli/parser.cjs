@@ -102,7 +102,7 @@ assert.equal(parse("print(" + "9".repeat(5000) + ");").children[0].children[0].v
 assert.equal(parse('print("' + "a".repeat(5000) + '");').children[0].children[0].value.length, 5000);
 
 for (const filename of ["array.mini", "demo.mini", "factorial.mini"]) {
-    const text = fs.readFileSync(path.join(__dirname, "..", "examples", filename), "utf8");
+    const text = fs.readFileSync(path.join(__dirname, "..", "..", "examples", filename), "utf8");
     assert.equal(parse(text).kind, "program");
 }
 
